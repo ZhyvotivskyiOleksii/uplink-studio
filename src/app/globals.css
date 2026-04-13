@@ -1,26 +1,111 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #07070d;
+  --foreground: #ffffff;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --color-primary: #a855f7;
+  --color-accent: #c084fc;
+  --color-dark: #07070d;
+  --font-sans: var(--font-quicksand);
+  --font-display: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  overflow-x: hidden;
+}
+
+/* Cyrillic locales: use Montserrat for display/heading elements
+   because Geist has no Cyrillic glyphs and falls back to thin system fonts */
+:lang(uk) .font-display,
+:lang(ru) .font-display {
+  font-family: var(--font-cyrillic-display), var(--font-geist-sans), Arial, sans-serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-quicksand), Arial, Helvetica, sans-serif;
+  overflow-x: hidden;
+}
+
+a, button, [role="button"] {
+  cursor: pointer;
+}
+
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible {
+  outline: none;
+}
+
+.glass {
+  background: rgba(18, 19, 30, 0.52);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+}
+
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(168, 85, 247, 0.5) rgba(255, 255, 255, 0.08);
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 8px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(168, 85, 247, 0.6);
+  border-radius: 999px;
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-25%); }
+}
+.animate-marquee {
+  animation: marquee 36s linear infinite;
+  will-change: transform;
+}
+@keyframes marquee-reverse {
+  from { transform: translateX(-25%); }
+  to   { transform: translateX(0); }
+}
+.animate-marquee-reverse {
+  animation: marquee-reverse 36s linear infinite;
+  will-change: transform;
+}
+@keyframes blob-1 {
+  0%, 100% { transform: scale(0.9);  opacity: 0.32; }
+  50%       { transform: scale(1.08); opacity: 0.50; }
+}
+@keyframes blob-2 {
+  0%, 100% { transform: scale(1);    opacity: 0.20; }
+  50%       { transform: scale(1.12); opacity: 0.34; }
+}
+@keyframes blob-3 {
+  0%, 100% { transform: scale(0.9);  opacity: 0.35; }
+  50%       { transform: scale(1.1);  opacity: 0.54; }
+}
+.animate-blob-1 { animation: blob-1 11s ease-in-out infinite; will-change: transform, opacity; }
+.animate-blob-2 { animation: blob-2  8s ease-in-out infinite 1.5s; will-change: transform, opacity; }
+.animate-blob-3 { animation: blob-3 10s ease-in-out infinite 0.5s; will-change: transform, opacity; }
+
+@keyframes tabscan {
+  0%   { transform: translateX(-108%); }
+  100% { transform: translateX(1400%); }
+}
+.animate-tabscan {
+  animation: tabscan 7s linear infinite;
+  will-change: transform;
 }

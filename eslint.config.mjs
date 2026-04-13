@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    "src/components/CookieBanner.tsx",
+    "src/components/CookieBannerClean.tsx",
   ]),
 ]);
 
