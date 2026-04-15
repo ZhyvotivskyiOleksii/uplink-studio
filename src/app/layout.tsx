@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { headers } from "next/headers";
 import { Geist, Geist_Mono, Quicksand, Montserrat } from "next/font/google";
 import { LocaleTransitionProvider } from "@/components/locale-transition-provider";
@@ -25,9 +26,9 @@ const quicksand = Quicksand({
 const montserrat = Montserrat({
   variable: "--font-cyrillic-display",
   subsets: ["cyrillic", "latin"],
-  weight: ["700", "800", "900"],
-  display: "optional",
-  preload: false,
+  weight: ["900"],
+  display: "swap",
+  preload: true,
 });
 
 const geistMono = Geist_Mono({
@@ -60,6 +61,22 @@ export default async function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <LocaleTransitionProvider>{children}</LocaleTransitionProvider>
+        <Script
+          src="https://uplink-chat.com/widget.js?key=a62922d37a2b41429e8c073d2f61b221722bb569bdcb1ee8635e197cb8d25045"
+          data-brand="Uplink Chat"
+          data-color="#7c3aed"
+          data-position="left"
+          data-welcome="Hi! 👋 How can we help?"
+          data-subtitle="Ask us anything"
+          data-reply-time="Usually replies in minutes"
+          data-telegram="https://t.me/your_bot"
+          data-whatsapp="https://wa.me/380001234567"
+          data-viber="viber://chat?number=380001234567"
+          data-instagram="https://instagram.com/your_page"
+          data-email="hello@example.com"
+          data-lang="auto"
+          strategy="afterInteractive"
+        />
       </body>
     </html>
   );
