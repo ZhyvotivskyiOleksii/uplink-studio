@@ -35,22 +35,17 @@ The easiest way to deploy your Next.js app is to use the [Vercel Platform](https
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
 
-
-
-
-
 ssh root@72.62.0.122
-
 
 6)+aKzV4uTSNlbmqe@Zm
 
-
-
 rsync -avz --delete \
-  --exclude 'node_modules' \
-  --exclude '.next' \
-  --exclude '.git' \
-  --exclude '.DS_Store' \
-  --exclude '.env.local' \
-  /Users/oleksii/Desktop/UpLink-Studio/ root@72.62.0.122:/root/UpLink-Studio/ && \
+ --include '/contact.php' \
+ --include '/src/app/contact.php/\*\*\*' \
+ --exclude 'node_modules' \
+ --exclude '.next' \
+ --exclude '.git' \
+ --exclude '.DS_Store' \
+ --exclude '.env.local' \
+ /Users/oleksii/Desktop/UpLink-Studio/ root@72.62.0.122:/root/UpLink-Studio/ && \
 ssh root@72.62.0.122 'cd /root/UpLink-Studio && npm install && npm run build && (pm2 restart uplink-studio || pm2 start npm --name uplink-studio -- start) && pm2 save'

@@ -7,7 +7,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import LanguageSwitcher from "@/components/language-switcher";
 import { FaViber, FaTelegram, FaFacebookMessenger, FaWhatsapp } from "react-icons/fa";
-import { Layers, Monitor, ShoppingBag, Code2, LifeBuoy, Diamond, Menu, X } from "lucide-react";
+import { TELEGRAM_URL } from "@/lib/contact-links";
+import { Layers, Monitor, ShoppingBag, Code2, LifeBuoy, Zap, Feather } from "lucide-react";
 
 const SERVICE_LINKS = [
   { key: "landing", Icon: Layers,      color: "#6484f5", bg: "rgba(100,132,245,0.12)" },
@@ -15,17 +16,36 @@ const SERVICE_LINKS = [
   { key: "store",   Icon: ShoppingBag, color: "#f472b6", bg: "rgba(244,114,182,0.10)" },
   { key: "webapp",  Icon: Code2,       color: "#a78bfa", bg: "rgba(167,139,250,0.10)" },
   { key: "support", Icon: LifeBuoy,    color: "#34d399", bg: "rgba(52,211,153,0.10)"  },
-  { key: "igaming", Icon: Diamond,     color: "#f0b819", bg: "rgba(240,184,25,0.10)"  },
+  { key: "integrations", Icon: Zap, color: "#22d3ee", bg: "rgba(34,211,238,0.10)" },
 ] as const;
 
-function ServicesDropdown({ locale, label, open, onOpenChange }: {
-  locale: string; label: string; open: boolean; onOpenChange: (v: boolean) => void;
+function ServicesDropdown({
+  label,
+  open,
+  active,
+  onOpenChange,
+  onCancelClose,
+  onScheduleClose,
+}: {
+  label: string;
+  open: boolean;
+  active: boolean;
+  onOpenChange: (v: boolean) => void;
+  onCancelClose: () => void;
+  onScheduleClose: () => void;
 }) {
   return (
     <button
-      onMouseEnter={() => onOpenChange(true)}
+      type="button"
+      aria-expanded={open}
+      aria-haspopup="menu"
+      onMouseEnter={() => {
+        onCancelClose();
+        onOpenChange(true);
+      }}
+      onMouseLeave={onScheduleClose}
       onClick={() => onOpenChange(!open)}
-      className="group relative flex items-center gap-1 text-sm font-medium transition-colors hover:text-primary"
+      className={`group relative flex items-center gap-1 text-sm font-medium transition-colors hover:text-primary ${active || open ? "text-primary" : "text-white"}`}
     >
       {label}
       <svg
@@ -35,7 +55,7 @@ function ServicesDropdown({ locale, label, open, onOpenChange }: {
       >
         <path d="M6 9l6 6 6-6" />
       </svg>
-      <span className="bg-primary/90 absolute -bottom-1 left-0 h-px w-full origin-left scale-x-0 transition-transform duration-300 group-hover:scale-x-100" />
+      <span className={`bg-primary/90 absolute -bottom-1 left-0 h-px w-full origin-left transition-transform duration-300 ${active || open ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"}`} />
     </button>
   );
 }
@@ -57,48 +77,45 @@ function AnimatedLabel({ locale, text }: { locale: string; text: string }) {
   );
 }
 
-function MenuIcon({ isOpen }: { isOpen: boolean }) {
-  return (
-    <AnimatePresence mode="wait" initial={false}>
-      {isOpen ? (
-        <motion.span
-          key="x"
-          initial={{ opacity: 0, rotate: -90, scale: 0.6 }}
-          animate={{ opacity: 1, rotate: 0, scale: 1 }}
-          exit={{ opacity: 0, rotate: 90, scale: 0.6 }}
-          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-          className="flex items-center justify-center"
-        >
-          <X size={18} strokeWidth={2.5} />
-        </motion.span>
-      ) : (
-        <motion.span
-          key="menu"
-          initial={{ opacity: 0, rotate: 90, scale: 0.6 }}
-          animate={{ opacity: 1, rotate: 0, scale: 1 }}
-          exit={{ opacity: 0, rotate: -90, scale: 0.6 }}
-          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-          className="flex items-center justify-center"
-        >
-          <Menu size={18} strokeWidth={2} />
-        </motion.span>
-      )}
-    </AnimatePresence>
-  );
-}
 
 export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [activeHash, setActiveHash] = useState("");
   const [scrolled, setScrolled] = useState(() =>
     typeof window !== "undefined" ? window.scrollY > 40 : false
   );
   const megaRef = useRef<HTMLDivElement>(null);
+  const servicesCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const locale = useLocale();
   const t = useTranslations("nav");
   const ts = useTranslations("navServices");
-  void usePathname();
+  const pathname = usePathname();
+  const homePath = `/${locale}`;
+  const servicesActive = pathname.startsWith(`${homePath}/services/`);
+  const blogActive = pathname === `${homePath}/blog` || pathname.startsWith(`${homePath}/blog/`);
+  const agenciesActive = pathname === `${homePath}/agencies` || pathname.startsWith(`${homePath}/agencies/`);
+  const aboutActive = pathname === `${homePath}/about` || pathname.startsWith(`${homePath}/about/`);
+  const contactActive = pathname === homePath && activeHash === "#contact";
+
+  const cancelServicesClose = () => {
+    if (servicesCloseTimer.current) {
+      clearTimeout(servicesCloseTimer.current);
+      servicesCloseTimer.current = null;
+    }
+  };
+
+  const closeServices = () => {
+    cancelServicesClose();
+    setServicesOpen(false);
+    setHoveredKey(null);
+  };
+
+  const scheduleServicesClose = () => {
+    cancelServicesClose();
+    servicesCloseTimer.current = setTimeout(closeServices, 120);
+  };
 
   useEffect(() => {
     function handler(e: MouseEvent) {
@@ -110,6 +127,15 @@ export default function Navbar() {
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
+
+  useEffect(() => {
+    const syncHash = () => setActiveHash(window.location.hash);
+    syncHash();
+    window.addEventListener("hashchange", syncHash);
+    return () => window.removeEventListener("hashchange", syncHash);
+  }, [pathname]);
+
+  useEffect(() => () => cancelServicesClose(), []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40);
@@ -146,15 +172,18 @@ export default function Navbar() {
     <>
       <div
         ref={megaRef}
-        className="fixed left-1/2 z-[97] w-[95%] max-w-7xl -translate-x-1/2"
-        style={{
-          top: "max(1rem, env(safe-area-inset-top))",
-          willChange: "transform",
-          transform: "translateX(-50%) translateZ(0)",
-        }}
+        onMouseLeave={scheduleServicesClose}
+        className="fixed left-1/2 top-0 z-[97] w-full max-w-7xl md:top-4 md:w-[95%]"
+        style={{ transform: "translateX(-50%)" }}
       >
       <nav>
         <motion.div
+          initial={{
+            backgroundColor: "rgba(7,7,13,0)",
+            backdropFilter: "blur(0px)",
+            borderColor: "rgba(255,255,255,0)",
+            boxShadow: "0 0 0px rgba(0,0,0,0)",
+          }}
           animate={scrolled || servicesOpen ? {
             backgroundColor: "rgba(7,7,13,0.88)",
             backdropFilter: "blur(20px)",
@@ -167,7 +196,7 @@ export default function Navbar() {
             boxShadow: "0 0 0px rgba(0,0,0,0)",
           }}
           transition={{ duration: 0.35, ease: "easeOut" }}
-          className={`flex h-20 items-center justify-between border border-transparent px-4 sm:px-8 transition-[border-radius] duration-300 ${servicesOpen ? "rounded-t-2xl rounded-b-none" : "rounded-2xl"}`}
+          className={`flex h-20 items-center justify-between border border-transparent px-5 sm:px-8 transition-[border-radius] duration-300 ${servicesOpen ? "rounded-none md:rounded-t-2xl md:rounded-b-none" : "rounded-none md:rounded-2xl"}`}
         >
           <motion.div whileHover="hovered" initial="idle">
             <Link href={`/${locale}`} className="flex items-center gap-2.5">
@@ -177,28 +206,28 @@ export default function Navbar() {
                   hovered: { boxShadow: "0 0 24px rgba(168,85,247,0.5), inset 0 1px 0 rgba(255,255,255,0.10)" },
                 }}
                 transition={{ duration: 0.4, ease: "easeOut" }}
-                className="relative flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-white/[0.03]"
+                className="relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] md:h-14 md:w-14"
               >
-                <span className="text-primary absolute top-[2px] right-[2px] select-none font-black font-display text-5xl leading-none drop-shadow-[0_0_15px_rgba(168,85,247,0.6)] [clip-path:polygon(0%_0%,100%_0%,100%_45%,95%_50%,100%_55%,100%_100%,0%_100%,0%_55%,5%_50%,0%_45%)]">
+                <span className="text-primary absolute top-[2px] right-[2px] select-none font-black font-display text-[38px] leading-none drop-shadow-[0_0_15px_rgba(168,85,247,0.6)] [clip-path:polygon(0%_0%,100%_0%,100%_45%,95%_50%,100%_55%,100%_100%,0%_100%,0%_55%,5%_50%,0%_45%)] md:text-5xl">
                   U
                 </span>
-                <span className="absolute bottom-[2px] left-[2px] select-none font-black font-display text-5xl leading-none text-white mix-blend-difference [clip-path:polygon(0%_0%,100%_0%,100%_45%,95%_50%,100%_55%,100%_100%,0%_100%,0%_55%,5%_50%,0%_45%)]">
+                <span className="absolute bottom-[2px] left-[2px] select-none font-black font-display text-[38px] leading-none text-white mix-blend-difference [clip-path:polygon(0%_0%,100%_0%,100%_45%,95%_50%,100%_55%,100%_100%,0%_100%,0%_55%,5%_50%,0%_45%)] md:text-5xl">
                   S
                 </span>
               </motion.div>
 
-              <div className="flex h-14 flex-col justify-center gap-0.5">
+              <div className="flex h-11 flex-col justify-center gap-0.5 md:h-14">
                 <motion.span
                   variants={{ idle: { color: "rgba(255,255,255,1)" }, hovered: { color: "rgba(168,85,247,1)" } }}
                   transition={{ duration: 0.4, ease: "easeOut" }}
-                  className="font-display text-2xl leading-none font-bold tracking-tighter"
+                  className="font-display text-[21px] leading-none font-bold tracking-tighter md:text-2xl"
                 >
                   UPLINK
                 </motion.span>
                 <motion.span
                   variants={{ idle: { opacity: 0.2 }, hovered: { opacity: 0.55 } }}
                   transition={{ duration: 0.4, ease: "easeOut" }}
-                  className="font-display text-2xl leading-none font-bold tracking-tighter text-white"
+                  className="font-display text-[21px] leading-none font-bold tracking-tighter text-white md:text-2xl"
                 >
                   STUDIO
                 </motion.span>
@@ -206,22 +235,50 @@ export default function Navbar() {
             </Link>
           </motion.div>
 
-          <div className="hidden items-center gap-8 md:flex">
-            <ServicesDropdown locale={locale} label={t("services")} open={servicesOpen} onOpenChange={setServicesOpen} />
-            <a href="#portfolio" className="group relative text-sm font-medium transition-colors hover:text-primary">
-              <AnimatedLabel locale={locale} text={t("portfolio")} />
-              <span className="bg-primary/90 absolute -bottom-1 left-0 h-px w-full origin-left scale-x-0 transition-transform duration-300 group-hover:scale-x-100" />
-            </a>
-            <a href="#about" className="group relative text-sm font-medium transition-colors hover:text-primary">
+          <div className="hidden items-center gap-8 lg:flex">
+            <ServicesDropdown
+              label={t("services")}
+              open={servicesOpen}
+              active={servicesActive}
+              onOpenChange={setServicesOpen}
+              onCancelClose={cancelServicesClose}
+              onScheduleClose={scheduleServicesClose}
+            />
+            <Link
+              href={`/${locale}/blog`}
+              aria-current={blogActive ? "page" : undefined}
+              onMouseEnter={closeServices}
+              onClick={closeServices}
+              className={`group relative flex items-center gap-1.5 text-sm font-medium transition-colors hover:text-primary ${blogActive ? "text-primary" : "text-white"}`}
+            >
+              <Feather size={14} strokeWidth={1.8} className="text-[#CCFF00]/70 transition-transform duration-300 group-hover:-rotate-12 group-hover:text-[#CCFF00]" />
+              <AnimatedLabel locale={locale} text={t("blog")} />
+              <span className={`bg-primary/90 absolute -bottom-1 left-0 h-px w-full origin-left transition-transform duration-300 ${blogActive ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"}`} />
+            </Link>
+            <Link
+              href={`/${locale}/about`}
+              aria-current={aboutActive ? "page" : undefined}
+              onMouseEnter={closeServices}
+              onClick={closeServices}
+              className={`group relative text-sm font-medium transition-colors hover:text-primary ${aboutActive ? "text-primary" : "text-white"}`}
+            >
               <AnimatedLabel locale={locale} text={t("about")} />
-              <span className="bg-primary/90 absolute -bottom-1 left-0 h-px w-full origin-left scale-x-0 transition-transform duration-300 group-hover:scale-x-100" />
-            </a>
+              <span className={`bg-primary/90 absolute -bottom-1 left-0 h-px w-full origin-left transition-transform duration-300 ${aboutActive ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"}`} />
+            </Link>
             <motion.a
-              href="#contact"
+              href={`/${locale}#contact`}
+              onMouseEnter={closeServices}
+              onClick={() => {
+                closeServices();
+                setActiveHash("#contact");
+              }}
               initial="rest"
               whileHover="hover"
               className="relative overflow-hidden rounded-full px-5 py-2 text-sm font-bold text-dark"
-              style={{ background: "white", boxShadow: "0 0 16px rgba(255,255,255,0.12)" }}
+              style={{
+                background: "white",
+                boxShadow: contactActive ? "0 0 24px rgba(168,85,247,0.72)" : "0 0 16px rgba(255,255,255,0.12)",
+              }}
             >
               <motion.span
                 variants={{
@@ -238,7 +295,10 @@ export default function Navbar() {
             </motion.a>
             <Link
               href={`/${locale}/agencies`}
-              className="group flex items-center gap-2 rounded-full border border-[#CCFF00]/25 bg-[#CCFF00]/6 px-3.5 py-2 text-sm font-bold tracking-wide text-[#CCFF00]/80 transition-all hover:border-[#CCFF00]/50 hover:bg-[#CCFF00]/12 hover:text-[#CCFF00]"
+              aria-current={agenciesActive ? "page" : undefined}
+              onMouseEnter={closeServices}
+              onClick={closeServices}
+              className={`group flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-bold tracking-wide transition-all hover:border-[#CCFF00]/50 hover:bg-[#CCFF00]/12 hover:text-[#CCFF00] ${agenciesActive ? "border-[#CCFF00]/60 bg-[#CCFF00]/12 text-[#CCFF00] shadow-[0_0_18px_rgba(204,255,0,0.14)]" : "border-[#CCFF00]/25 bg-[#CCFF00]/6 text-[#CCFF00]/80"}`}
             >
               <span className="flex h-4 w-4 items-center justify-center">
                 <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
@@ -247,17 +307,37 @@ export default function Navbar() {
               </span>
               <AnimatedLabel locale={locale} text={t("agencies")} />
             </Link>
-            <LanguageSwitcher />
+            <div onMouseEnter={closeServices}>
+              <LanguageSwitcher />
+            </div>
           </div>
 
           {/* Burger button */}
-          <div className="flex items-center md:hidden">
+          <div className="flex items-center lg:hidden">
             <button
               type="button"
+              aria-label={isMenuOpen ? "Zamknij menu" : "Otwórz menu"}
+              aria-expanded={isMenuOpen}
               onClick={() => setIsMenuOpen((v) => !v)}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+              className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-white/75 transition-colors hover:bg-white/10 hover:text-white"
             >
-              <MenuIcon isOpen={isMenuOpen} />
+              <span className="relative block h-4 w-5">
+                <span
+                  className={`absolute left-0 top-0 h-0.5 w-5 rounded-full bg-current transition-transform duration-300 ease-out ${
+                    isMenuOpen ? "translate-y-[7px] rotate-45" : "translate-y-0 rotate-0"
+                  }`}
+                />
+                <span
+                  className={`absolute left-0 top-[7px] h-0.5 w-5 rounded-full bg-current transition-all duration-200 ease-out ${
+                    isMenuOpen ? "opacity-0 scale-x-0" : "opacity-100 scale-x-100"
+                  }`}
+                />
+                <span
+                  className={`absolute left-0 top-[14px] h-0.5 w-5 rounded-full bg-current transition-transform duration-300 ease-out ${
+                    isMenuOpen ? "-translate-y-[7px] -rotate-45" : "translate-y-0 rotate-0"
+                  }`}
+                />
+              </span>
             </button>
           </div>
         </motion.div>
@@ -273,39 +353,50 @@ export default function Navbar() {
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden rounded-b-2xl border border-t-0 border-white/[0.07] bg-[#0a0a15]/95 backdrop-blur-xl"
             style={{ boxShadow: "0 20px 48px rgba(0,0,0,0.55)" }}
-            onMouseLeave={() => { setServicesOpen(false); setHoveredKey(null); }}
+            onMouseEnter={cancelServicesClose}
+            onMouseLeave={closeServices}
           >
             <div className="grid grid-cols-3 gap-px bg-white/[0.05] lg:grid-cols-6">
-              {SERVICE_LINKS.map((s) => (
-                <Link
-                  key={s.key}
-                  href={`/${locale}/services/${s.key}`}
-                  onClick={() => { setServicesOpen(false); setHoveredKey(null); }}
-                  onMouseEnter={() => setHoveredKey(s.key)}
-                  onMouseLeave={() => setHoveredKey(null)}
-                  className="group flex flex-col items-start gap-3 bg-[#0a0a15] px-5 py-5 transition-colors duration-150"
-                  style={{
-                    background: hoveredKey === s.key ? "rgba(255,255,255,0.04)" : "#0a0a15",
-                  }}
-                >
-                  <span
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-110"
-                    style={{ background: s.bg }}
+              {SERVICE_LINKS.map((s) => {
+                const serviceHref = `/${locale}/services/${s.key}`;
+                const serviceActive = pathname === serviceHref;
+
+                return (
+                  <Link
+                    key={s.key}
+                    href={serviceHref}
+                    aria-current={serviceActive ? "page" : undefined}
+                    onClick={closeServices}
+                    onMouseEnter={() => {
+                      cancelServicesClose();
+                      setHoveredKey(s.key);
+                    }}
+                    onMouseLeave={() => setHoveredKey(null)}
+                    className="group flex flex-col items-start gap-3 bg-[#0a0a15] px-5 py-5 transition-colors duration-150"
+                    style={{
+                      background: hoveredKey === s.key || serviceActive ? s.bg : "#0a0a15",
+                      boxShadow: serviceActive ? `inset 0 -2px 0 ${s.color}` : "none",
+                    }}
                   >
-                    <s.Icon size={17} color={s.color} strokeWidth={1.8} />
-                  </span>
-                  <div>
-                    <p className="mb-0.5 text-[14px] font-semibold text-white/85 transition-colors group-hover:text-white">
-                      {ts(s.key)}
-                    </p>
-                    <p className="text-[14px] leading-snug text-white/30">{ts(`${s.key}Desc`)}</p>
-                  </div>
-                  <div
-                    className="h-px w-0 transition-all duration-300 group-hover:w-full"
-                    style={{ background: s.color, opacity: 0.5 }}
-                  />
-                </Link>
-              ))}
+                    <span
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-110"
+                      style={{ background: s.bg }}
+                    >
+                      <s.Icon size={17} color={s.color} strokeWidth={1.8} />
+                    </span>
+                    <div>
+                      <p className={`mb-0.5 text-[14px] font-semibold transition-colors group-hover:text-white ${serviceActive ? "text-white" : "text-white/85"}`}>
+                        {ts(s.key)}
+                      </p>
+                      <p className="text-[14px] leading-snug text-white/30">{ts(`${s.key}Desc`)}</p>
+                    </div>
+                    <div
+                      className={`h-px transition-all duration-300 group-hover:w-full ${serviceActive ? "w-full" : "w-0"}`}
+                      style={{ background: s.color, opacity: serviceActive ? 0.9 : 0.5 }}
+                    />
+                  </Link>
+                );
+              })}
             </div>
           </motion.div>
         )}
@@ -321,7 +412,7 @@ export default function Navbar() {
             animate={{ clipPath: "inset(0% 0% 0% 0%)" }}
             exit={{ clipPath: "inset(0% 0% 100% 0%)" }}
             transition={{ duration: 0.44, ease: [0.32, 0.72, 0, 1] }}
-            className="fixed inset-0 z-[96] overflow-hidden md:hidden"
+            className="fixed inset-0 z-[96] overflow-hidden lg:hidden"
           >
             {/* Background */}
             <div className="absolute inset-0 bg-[#07070d]" />
@@ -340,14 +431,16 @@ export default function Navbar() {
                 className="flex items-center gap-2 pt-4 pb-3"
               >
                 {[
-                  { label: "Viber",     Icon: FaViber,            color: "#7360F2" },
-                  { label: "Telegram",  Icon: FaTelegram,         color: "#2AABEE" },
-                  { label: "Messenger", Icon: FaFacebookMessenger, color: "#0084FF" },
-                  { label: "WhatsApp",  Icon: FaWhatsapp,         color: "#25D366" },
-                ].map(({ label, Icon, color }) => (
+                  { label: "Viber",     Icon: FaViber,            color: "#7360F2", href: `/${locale}#contact` },
+                  { label: "Telegram",  Icon: FaTelegram,         color: "#2AABEE", href: TELEGRAM_URL },
+                  { label: "Messenger", Icon: FaFacebookMessenger, color: "#0084FF", href: `/${locale}#contact` },
+                  { label: "WhatsApp",  Icon: FaWhatsapp,         color: "#25D366", href: `/${locale}#contact` },
+                ].map(({ label, Icon, color, href }) => (
                   <a
                     key={label}
-                    href="#contact"
+                    href={href}
+                    target={label === "Telegram" ? "_blank" : undefined}
+                    rel={label === "Telegram" ? "noopener noreferrer" : undefined}
                     onClick={() => setIsMenuOpen(false)}
                     aria-label={label}
                     className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] transition-all hover:bg-white/[0.08]"
@@ -367,24 +460,39 @@ export default function Navbar() {
                   { href: `/${locale}/services/website`, label: ts("website"),  isAnchor: false },
                   { href: `/${locale}/services/store`,   label: ts("store"),    isAnchor: false },
                   { href: `/${locale}/services/webapp`,  label: ts("webapp"),   isAnchor: false },
-                  { href: "#contact",                    label: t("contact"),   isAnchor: true,  accent: true },
-                  { href: `/${locale}/services/igaming`, label: t("igaming"),   isAnchor: false, gold: true   },
+                  { href: `/${locale}/services/support`, label: ts("support"),  isAnchor: false },
+                  { href: `/${locale}/blog`,             label: t("blog"),      isAnchor: false, blog: true },
+                  { href: `/${locale}/about`,            label: t("about"),     isAnchor: false },
+                  { href: `/${locale}#contact`,           label: t("contact"),   isAnchor: true,  accent: true },
+                  { href: `/${locale}/services/integrations`, label: ts("integrations"), isAnchor: false, cyan: true },
                   { href: `/${locale}/agencies`,         label: t("agencies"),  isAnchor: false, lime: true   },
                 ].map((item, i) => {
-                  const textCls = item.gold
-                    ? "text-[#ffd968]"
+                  const itemHash = item.href.includes("#") ? `#${item.href.split("#")[1]}` : "";
+                  const itemPath = item.href.split("#")[0];
+                  const itemActive = item.isAnchor
+                    ? pathname === itemPath && activeHash === itemHash
+                    : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                  const textCls = itemActive
+                    ? "text-primary"
+                    : item.cyan
+                    ? "text-[#22d3ee]/85"
+                    : item.blog ? "text-[#CCFF00]/85"
                     : item.lime ? "text-[#CCFF00]/85"
                     : item.accent ? "text-primary"
                     : "text-white/55 group-hover:text-white";
 
                   const inner = (
-                    <span className={`flex items-center gap-3 text-[19px] font-bold leading-none tracking-tight transition-colors duration-150 ${textCls}`}>
-                      <span className="w-4 shrink-0 font-mono text-[14px] font-normal tracking-widest text-white/15">
-                        {String(i + 1).padStart(2, "0")}
+                    <span className="block">
+                      <span className={`flex items-center gap-3 text-[19px] font-bold leading-none tracking-tight transition-colors duration-150 ${textCls}`}>
+                        <span className="w-4 shrink-0 font-mono text-[14px] font-normal tracking-widest text-white/15">
+                          {String(i + 1).padStart(2, "0")}
+                        </span>
+                        {item.cyan && <span className="text-[14px] text-[#22d3ee]/55">⚡</span>}
+                        {item.blog && <Feather size={15} className="text-[#CCFF00]/65" />}
+                        {item.lime && <span className="text-[14px] text-[#CCFF00]/50">✦</span>}
+                        {item.label}
                       </span>
-                      {item.gold && <span className="text-[14px] text-[#f0b819]/55">♦</span>}
-                      {item.lime && <span className="text-[14px] text-[#CCFF00]/50">✦</span>}
-                      {item.label}
+                      <span className={`ml-7 mt-2 block h-px origin-left bg-primary transition-all duration-300 ${itemActive ? "w-14 scale-x-100 opacity-100" : "w-0 scale-x-0 opacity-0"}`} />
                     </span>
                   );
 
@@ -396,9 +504,9 @@ export default function Navbar() {
                       transition={{ delay: 0.12 + i * 0.055, duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
                     >
                       {item.isAnchor ? (
-                        <a href={item.href} onClick={() => setIsMenuOpen(false)} className="group block">{inner}</a>
+                        <a href={item.href} aria-current={itemActive ? "location" : undefined} onClick={() => setIsMenuOpen(false)} className="group block">{inner}</a>
                       ) : (
-                        <Link href={item.href} onClick={() => setIsMenuOpen(false)} className="group block">{inner}</Link>
+                        <Link href={item.href} aria-current={itemActive ? "page" : undefined} onClick={() => setIsMenuOpen(false)} className="group block">{inner}</Link>
                       )}
                     </motion.div>
                   );

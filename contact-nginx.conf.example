@@ -1,0 +1,7 @@
+# Serve the contact endpoint through PHP-FPM while Next.js handles the rest.
+# Adjust the project path and PHP socket to match the production server.
+location = /contact.php {
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME /root/UpLink-Studio/contact.php;
+    fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+}

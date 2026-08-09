@@ -1,7 +1,13 @@
 "use client";
 
-import { createContext, useCallback, useContext, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useRef,
+} from "react";
+import { usePathname, useRouter } from "next/navigation";
 
 type LocaleTransitionContextType = {
   navigate: (url: string) => void;
@@ -16,66 +22,56 @@ export function useLocaleTransition() {
 }
 
 export function LocaleTransitionProvider({ children }: { children: React.ReactNode }) {
-  const [visible, setVisible] = useState(false);
-  const [opacity, setOpacity] = useState(0);
   const router = useRouter();
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const pathname = usePathname();
+  const contentRef = useRef<HTMLDivElement>(null);
+  const curtainRef = useRef<HTMLDivElement>(null);
+  const isFirstPage = useRef(true);
 
-  const clearTimers = () => {
-    timers.current.forEach(clearTimeout);
-    timers.current = [];
-  };
+  useLayoutEffect(() => {
+    if (isFirstPage.current) {
+      isFirstPage.current = false;
+      return;
+    }
+
+    const contentAnimation = contentRef.current?.animate(
+      [{ opacity: 0.15 }, { opacity: 1 }],
+      {
+        duration: 2000,
+        easing: "cubic-bezier(0.32, 0, 0.18, 1)",
+      },
+    );
+    const curtainAnimation = curtainRef.current?.animate(
+      [
+        { opacity: 1, offset: 0 },
+        { opacity: 1, offset: 0.04 },
+        { opacity: 0, offset: 1 },
+      ],
+      {
+        duration: 2000,
+        easing: "cubic-bezier(0.32, 0, 0.18, 1)",
+      },
+    );
+
+    return () => {
+      contentAnimation?.cancel();
+      curtainAnimation?.cancel();
+    };
+  }, [pathname]);
 
   const navigate = useCallback(
     (url: string) => {
-      clearTimers();
-
-      // Render overlay at opacity 0, then fade in on next frames
-      setVisible(true);
-      setOpacity(0);
-
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          setOpacity(1);
-
-          // After fade-in (~400ms), navigate and start fade-out
-          const t1 = setTimeout(() => {
-            router.replace(url, { scroll: false });
-
-            const t2 = setTimeout(() => {
-              setOpacity(0);
-
-              const t3 = setTimeout(() => {
-                setVisible(false);
-              }, 450);
-              timers.current.push(t3);
-            }, 200);
-            timers.current.push(t2);
-          }, 400);
-          timers.current.push(t1);
-        });
-      });
+      router.replace(url, { scroll: false });
     },
     [router],
   );
 
   return (
     <LocaleTransitionContext.Provider value={{ navigate }}>
-      {children}
-      {visible && (
-        <div
-          aria-hidden
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "#07070d",
-            zIndex: 45,
-            opacity,
-            transition: "opacity 400ms ease-in-out",
-            pointerEvents: "none",
-          }}
-        />
-      )}
+      <div ref={contentRef} className="route-transition-content">
+        {children}
+      </div>
+      <div ref={curtainRef} className="route-fade-curtain" aria-hidden="true" />
     </LocaleTransitionContext.Provider>
   );
 }

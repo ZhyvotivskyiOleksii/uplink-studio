@@ -1,10 +1,15 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
+import Image from "next/image";
 import { useState, useRef, useEffect } from "react";
-import { useTranslations } from "next-intl";
-import { FaTelegramPlane, FaWhatsapp, FaViber } from "react-icons/fa";
-import { X, ChevronDown } from "lucide-react";
+import { createPortal } from "react-dom";
+import { useLocale, useTranslations } from "next-intl";
+import { ChevronDown } from "lucide-react";
+import { FaTelegramPlane, FaViber, FaWhatsapp } from "react-icons/fa";
+import { submitContact } from "@/lib/submit-contact";
+import { TELEGRAM_URL } from "@/lib/contact-links";
+import { pushToDataLayer } from "@/lib/gtm";
 
 /* ── Countries (Europe, no Russia) ── */
 const COUNTRIES = [
@@ -51,13 +56,15 @@ const COUNTRIES = [
   { code: "+355", flag: "🇦🇱", name: "Albania" },
   { code: "+389", flag: "🇲🇰", name: "N. Macedonia" },
   { code: "+383", flag: "🇽🇰", name: "Kosovo" },
+  { code: "+7",   flag: "🇷🇺", name: "Russia" },
 ];
 
-const TAGS = [
-  { label: "#розробка", bg: "#9554e8", color: "#fff", top: 35,  left: -30, rotate: -5 },
-  { label: "#продакшн", bg: "#f26a4f", color: "#fff", top: 140, left: 15,  rotate:  4 },
-  { label: "#дизайн",   bg: "#d9f143", color: "#000", top: 230, left: 170, rotate:  6 },
-  { label: "#реклама",  bg: "#fced5e", color: "#000", top: 350, left: 105, rotate: -3 },
+
+const TAG_STYLES = [
+  { bg: "#9554e8", color: "#fff", top: 35,  left: -30, rotate: -5 },
+  { bg: "#f26a4f", color: "#fff", top: 140, left: 15,  rotate:  4 },
+  { bg: "#d9f143", color: "#000", top: 230, left: 170, rotate:  6 },
+  { bg: "#fced5e", color: "#000", top: 350, left: 105, rotate: -3 },
 ];
 
 function CountrySelector({ selected, onSelect }: {
@@ -66,25 +73,41 @@ function CountrySelector({ selected, onSelect }: {
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const ref = useRef<HTMLDivElement>(null);
+  const [dropPos, setDropPos] = useState({ top: 0, left: 0 });
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const dropRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function handler(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (
+        triggerRef.current && !triggerRef.current.contains(t) &&
+        dropRef.current   && !dropRef.current.contains(t)
+      ) setOpen(false);
     }
-    document.addEventListener("mousedown", handler);
+    if (open) document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
-  }, []);
+  }, [open]);
+
+  function handleToggle() {
+    if (!open && triggerRef.current) {
+      const r = triggerRef.current.getBoundingClientRect();
+      setDropPos({ top: r.bottom + 8, left: r.left });
+    }
+    setOpen(v => !v);
+    setSearch("");
+  }
 
   const filtered = COUNTRIES.filter(c =>
     c.name.toLowerCase().includes(search.toLowerCase()) || c.code.includes(search)
   );
 
   return (
-    <div ref={ref} className="relative shrink-0">
+    <div className="relative shrink-0">
       <button
+        ref={triggerRef}
         type="button"
-        onClick={() => { setOpen(v => !v); setSearch(""); }}
+        onClick={handleToggle}
         className="flex items-center gap-1.5 outline-none"
       >
         <span className="text-[22px] leading-none">{selected.flag}</span>
@@ -97,47 +120,50 @@ function CountrySelector({ selected, onSelect }: {
         <span className="text-[17px] font-medium text-black">{selected.code}</span>
       </button>
 
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: 6, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 4, scale: 0.97 }}
-            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute bottom-full left-0 z-50 mb-2 w-[240px] overflow-hidden rounded-2xl border border-black/8 bg-white shadow-[0_16px_40px_rgba(0,0,0,0.18)]"
-          >
-            {/* Search */}
-            <div className="border-b border-black/8 px-3 py-2.5">
-              <input
-                autoFocus
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                placeholder="Search..."
-                className="w-full bg-transparent text-[14px] text-black placeholder-gray-400 outline-none"
-              />
-            </div>
-            {/* List */}
-            <div className="custom-scrollbar max-h-[220px] overflow-y-auto">
-              {filtered.map(c => (
-                <button
-                  key={c.code + c.name}
-                  type="button"
-                  onClick={() => { onSelect(c); setOpen(false); }}
-                  className="flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-black/4"
-                  style={{ background: c.code === selected.code ? "rgba(0,0,0,0.05)" : undefined }}
-                >
-                  <span className="text-[18px] leading-none">{c.flag}</span>
-                  <span className="flex-1 text-[13px] font-medium text-black">{c.name}</span>
-                  <span className="text-[13px] text-gray-400">{c.code}</span>
-                </button>
-              ))}
-              {filtered.length === 0 && (
-                <p className="px-3 py-4 text-center text-[13px] text-gray-400">Not found</p>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {typeof document !== "undefined" && createPortal(
+        <AnimatePresence>
+          {open && (
+            <motion.div
+              ref={dropRef}
+              initial={{ opacity: 0, y: 6, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 4, scale: 0.97 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              style={{ position: "fixed", top: dropPos.top, left: dropPos.left, width: 240, zIndex: 99999 }}
+              className="overflow-hidden rounded-2xl border border-black/8 bg-white shadow-[0_16px_40px_rgba(0,0,0,0.22)]"
+            >
+              <div className="border-b border-black/8 px-3 py-2.5">
+                <input
+                  autoFocus
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  placeholder="Search..."
+                  className="w-full bg-transparent text-[14px] text-black placeholder-gray-400 outline-none"
+                />
+              </div>
+              <div className="custom-scrollbar max-h-[220px] overflow-y-auto">
+                {filtered.map(c => (
+                  <button
+                    key={c.code + c.name}
+                    type="button"
+                    onClick={() => { onSelect(c); setOpen(false); }}
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-black/[0.04]"
+                    style={{ background: c.code === selected.code ? "rgba(0,0,0,0.05)" : undefined }}
+                  >
+                    <span className="text-[18px] leading-none">{c.flag}</span>
+                    <span className="flex-1 text-[13px] font-medium text-black">{c.name}</span>
+                    <span className="text-[13px] text-gray-400">{c.code}</span>
+                  </button>
+                ))}
+                {filtered.length === 0 && (
+                  <p className="px-3 py-4 text-center text-[13px] text-gray-400">Not found</p>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
     </div>
   );
 }
@@ -153,6 +179,8 @@ function SocialBtn({ Icon, brandColor, href, label }: {
     <a
       href={href}
       aria-label={label}
+      target={href.startsWith("http") ? "_blank" : undefined}
+      rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
@@ -166,7 +194,6 @@ function SocialBtn({ Icon, brandColor, href, label }: {
         flexShrink: 0,
       }}
     >
-      {/* Wave fill — top to bottom */}
       <motion.span
         animate={{ clipPath: hovered
           ? "ellipse(140% 150% at 50% 0%)"
@@ -232,12 +259,37 @@ function BtnGroup({ sending, label }: { sending: boolean; label: string }) {
 
 export default function FloatingContactButton() {
   const t = useTranslations("contact");
+  const locale = useLocale();
+  const tags = [t("tag1"), t("tag2"), t("tag3"), t("tag4")];
   const [open, setOpen] = useState(false);
-  const [country, setCountry] = useState(COUNTRIES[0]);
+  const [country, setCountry] = useState(() => COUNTRIES.find(c => c.code === "+48") ?? COUNTRIES[0]);
   const [name, setName]   = useState("");
   const [phone, setPhone] = useState("");
   const [agreed, setAgreed] = useState(false);
-  const [status, setStatus] = useState<"idle" | "sending" | "done">("idle");
+  const [status, setStatus] = useState<"idle" | "sending" | "done" | "error">("idle");
+  const [hideForPricing, setHideForPricing] = useState(false);
+
+  useEffect(() => {
+    const pricing = document.getElementById("pricing");
+    if (!pricing) return;
+
+    const mobileQuery = window.matchMedia("(max-width: 767px)");
+    const observer = new IntersectionObserver(
+      ([entry]) => setHideForPricing(mobileQuery.matches && entry.isIntersecting),
+      { rootMargin: "-12% 0px -18% 0px", threshold: 0.08 }
+    );
+    const handleViewportChange = () => {
+      if (!mobileQuery.matches) setHideForPricing(false);
+    };
+
+    observer.observe(pricing);
+    mobileQuery.addEventListener("change", handleViewportChange);
+
+    return () => {
+      observer.disconnect();
+      mobileQuery.removeEventListener("change", handleViewportChange);
+    };
+  }, []);
 
   // Lock body scroll when modal is open
   useEffect(() => {
@@ -265,8 +317,22 @@ export default function FloatingContactButton() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setStatus("sending");
-    await new Promise(r => setTimeout(r, 900));
-    setStatus("done");
+    try {
+      await submitContact({
+        name,
+        phone: `${country.code} ${phone}`.trim(),
+        source: "floating-contact-form",
+        locale,
+      });
+      pushToDataLayer("generate_lead", {
+        form_name: "floating_contact_form",
+        locale,
+        project_type: "quick_contact",
+      });
+      setStatus("done");
+    } catch {
+      setStatus("error");
+    }
   }
 
   function handleClose() {
@@ -278,9 +344,12 @@ export default function FloatingContactButton() {
     <>
       {/* ── Blob button ── */}
       <button
+        type="button"
         onClick={() => setOpen(true)}
         aria-label="Contact"
-        className="fixed bottom-10 right-10 z-[95] flex h-[76px] w-[76px] items-center justify-center transition-transform duration-300 hover:scale-110"
+        className={`fixed bottom-10 right-10 z-[95] flex h-[76px] w-[76px] items-center justify-center transition-all duration-300 hover:scale-110 ${
+          hideForPricing ? "pointer-events-none opacity-0" : "opacity-100"
+        }`}
         style={{
           background: "#CCFF00",
           border: "8px solid #7c3aed",
@@ -331,7 +400,7 @@ export default function FloatingContactButton() {
 
                 {/* Right form panel */}
                 <div className="absolute bottom-0 right-0 top-0 flex w-full flex-col justify-center px-8 py-12 sm:w-[500px] sm:px-12">
-                  <button onClick={handleClose} className="absolute right-7 top-7 text-black/30 transition-colors hover:text-black/60">
+                  <button type="button" onClick={handleClose} className="absolute right-7 top-7 text-black/30 transition-colors hover:text-black/60">
                     <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round">
                       <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
                     </svg>
@@ -339,10 +408,16 @@ export default function FloatingContactButton() {
 
                   {status === "done" ? (
                     <div className="flex flex-col items-center justify-center gap-4 py-8 text-center">
-                      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50">
-                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="#059669" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                      <div className="relative h-[118px] w-[118px]">
+                        <Image
+                          src="/3D/Smiling.png"
+                          alt=""
+                          fill
+                          sizes="118px"
+                          className="object-contain"
+                        />
                       </div>
-                      <p className="text-[18px] font-bold text-[#0a0a0a]">{t("success")}</p>
+                      <p className="max-w-[320px] text-[18px] font-bold leading-snug text-[#0a0a0a]">{t("success")}</p>
                     </div>
                   ) : (
                     <>
@@ -353,7 +428,7 @@ export default function FloatingContactButton() {
                       <h2 className="mb-2 text-[32px] font-bold leading-[1.05] tracking-tight text-black sm:text-[40px]">{t("modalTitle")}</h2>
                       <p className="mb-8 text-[14px] font-medium leading-relaxed text-gray-400">{t("modalSubtitle")}</p>
 
-                      <form onSubmit={handleSubmit} className="flex flex-col">
+                      <form onSubmit={handleSubmit} data-contact-form="floating_contact_form" className="flex flex-col">
                         <div className="mb-7">
                           <input
                             required value={name} onChange={e => setName(e.target.value)}
@@ -386,6 +461,7 @@ export default function FloatingContactButton() {
                         </label>
 
                         <BtnGroup sending={status === "sending"} label={status === "sending" ? t("sending") : t("send")} />
+                        {status === "error" && <p className="mt-3 text-center text-[13px] font-semibold text-red-600">{t("error")}</p>}
                       </form>
                     </>
                   )}
@@ -394,31 +470,31 @@ export default function FloatingContactButton() {
 
               {/* Tags */}
               <div className="hidden sm:block">
-                {TAGS.map((tag, i) => (
+                {TAG_STYLES.map((style, i) => (
                   <motion.div
-                    key={tag.label}
+                    key={i}
                     initial={{ opacity: 0, scale: 0.75 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ delay: 0.1 + i * 0.08, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
                     style={{
-                      position: "absolute", top: tag.top, left: tag.left,
-                      background: tag.bg, color: tag.color,
+                      position: "absolute", top: style.top, left: style.left,
+                      background: style.bg, color: style.color,
                       border: "6px solid #fff", borderRadius: 30,
                       padding: "10px 28px", fontSize: 20, fontWeight: 700,
-                      transform: `rotate(${tag.rotate}deg)`,
+                      transform: `rotate(${style.rotate}deg)`,
                       boxShadow: "0 15px 30px rgba(0,0,0,0.15)",
                       userSelect: "none", whiteSpace: "nowrap",
                     }}
                   >
-                    {tag.label}
+                    {tags[i]}
                   </motion.div>
                 ))}
 
-                {/* Social icons */}
+                {/* Social icons — original Uplink Studio buttons */}
                 <div style={{ position: "absolute", bottom: 40, left: 40, display: "flex", gap: 16 }}>
-                  <SocialBtn Icon={FaTelegramPlane} brandColor="#2AABEE" href="#" label="Telegram" />
-                  <SocialBtn Icon={FaWhatsapp}      brandColor="#25D366" href="#" label="WhatsApp" />
-                  <SocialBtn Icon={FaViber}         brandColor="#7360F2" href="#" label="Viber"    />
+                  <SocialBtn Icon={FaTelegramPlane} brandColor="#2AABEE" href={TELEGRAM_URL} label="Telegram" />
+                  <SocialBtn Icon={FaWhatsapp} brandColor="#25D366" href="https://wa.me/?text=Hello%20Uplink%20Studio" label="WhatsApp" />
+                  <SocialBtn Icon={FaViber} brandColor="#7360F2" href="viber://forward?text=Hello%20Uplink%20Studio" label="Viber" />
                 </div>
               </div>
             </motion.div>

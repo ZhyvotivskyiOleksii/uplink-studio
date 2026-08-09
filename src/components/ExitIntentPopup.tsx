@@ -81,7 +81,7 @@ export default function ExitIntentPopup() {
           >
             {/* Monster — outside the card, right side */}
             <motion.img
-              src="/3D/Colorful-Monster.png"
+              src="/3D/colorful-monster.webp"
               alt=""
               initial={{ opacity: 0, x: 30, y: 20 }}
               animate={{ opacity: 1, x: 0,  y: 0 }}
@@ -98,7 +98,7 @@ export default function ExitIntentPopup() {
 
             {/* Mobile monster — top-right, peeking above card */}
             <motion.img
-              src="/3D/Colorful-Monster.png"
+              src="/3D/colorful-monster.webp"
               alt=""
               initial={{ opacity: 0, x: 20, y: -10 }}
               animate={{ opacity: 1, x: 0,   y: 0  }}
@@ -137,7 +137,7 @@ export default function ExitIntentPopup() {
                   className="mb-4 inline-flex w-fit items-center gap-2 rounded-full border border-[#CCFF00]/20 bg-[#CCFF00]/6 px-3 py-1"
                 >
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#CCFF00]" />
-                  <span className="text-[14px] font-bold uppercase tracking-[0.18em] text-[#CCFF00]/75">{t("badge")}</span>
+                  <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#CCFF00]/75 sm:text-[14px] sm:tracking-[0.18em]">{t("badge")}</span>
                 </motion.div>
 
                 {/* Discount */}
@@ -183,6 +183,7 @@ export default function ExitIntentPopup() {
                   className="flex flex-col gap-2"
                 >
                   <button
+                    type="button"
                     onClick={openContact}
                     className="w-full rounded-xl py-3.5 text-[15px] font-black uppercase tracking-[0.1em] text-black transition-all hover:brightness-110"
                     style={{ background: "linear-gradient(90deg, #CCFF00, #b8e600)", boxShadow: "0 0 24px rgba(204,255,0,0.28)" }}
@@ -190,6 +191,7 @@ export default function ExitIntentPopup() {
                     {t("cta")} →
                   </button>
                   <button
+                    type="button"
                     onClick={close}
                     className="w-full py-2 text-[14px] text-white/25 transition-colors hover:text-white/55"
                   >

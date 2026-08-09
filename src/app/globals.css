@@ -13,18 +13,44 @@
   --color-dark: #07070d;
   --font-sans: var(--font-quicksand);
   --font-display: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 html {
   overflow-x: hidden;
 }
 
-/* Cyrillic locales: use Montserrat for display/heading elements
-   because Geist has no Cyrillic glyphs and falls back to thin system fonts */
+/* Outline-stroke decorative heading effect (Latin only) */
+.heading-stroke {
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.2);
+}
+
+/* Cyrillic locales: Montserrat 900, solid white, no stroke */
 :lang(uk) .font-display,
-:lang(ru) .font-display {
-  font-family: var(--font-cyrillic-display), var(--font-geist-sans), Arial, sans-serif;
+:lang(ru) .font-display,
+:lang(uk) h1, :lang(uk) h2, :lang(uk) h3,
+:lang(ru) h1, :lang(ru) h2, :lang(ru) h3 {
+  font-family: var(--font-cyrillic-display), Arial, sans-serif !important;
+  font-weight: 900;
+  letter-spacing: 0;
+}
+:lang(uk) .heading-stroke,
+:lang(ru) .heading-stroke {
+  color: white;
+  -webkit-text-stroke: 0;
+}
+
+/* Cyrillic body copy: use real Cyrillic glyphs instead of the Arial fallback.
+   Display headings keep the existing Montserrat 900 rule above. */
+:lang(uk) body,
+:lang(ru) body {
+  font-family: var(--font-cyrillic-display), Arial, Helvetica, sans-serif;
+}
+
+:lang(uk) p:not(.font-display):not(.font-bold):not(.font-black),
+:lang(ru) p:not(.font-display):not(.font-bold):not(.font-black) {
+  font-weight: 400;
 }
 
 body {
@@ -32,6 +58,66 @@ body {
   color: var(--foreground);
   font-family: var(--font-quicksand), Arial, Helvetica, sans-serif;
   overflow-x: hidden;
+}
+
+/* Mobile content alignment shared by every public page.
+   Navigation and form controls keep their own component-level alignment. */
+@media (max-width: 767px) {
+  :where(main, .route-transition-content) section {
+    text-align: center;
+  }
+
+  :where(main, .route-transition-content) section h1,
+  :where(main, .route-transition-content) section h2,
+  :where(main, .route-transition-content) section h3,
+  :where(main, .route-transition-content) section h4,
+  :where(main, .route-transition-content) section p {
+    margin-inline: auto;
+    text-align: center;
+  }
+
+  :where(main, .route-transition-content) section [class*="max-w-"] {
+    margin-inline: auto;
+  }
+
+  :where(main, .route-transition-content) section [class*="text-left"] {
+    text-align: center !important;
+  }
+
+  :where(main, .route-transition-content) section [class*="flex-wrap"] {
+    justify-content: center;
+  }
+
+  :where(main, .route-transition-content) section article {
+    text-align: center;
+  }
+
+  :where(main, .route-transition-content) section article h1,
+  :where(main, .route-transition-content) section article h2,
+  :where(main, .route-transition-content) section article h3,
+  :where(main, .route-transition-content) section article h4,
+  :where(main, .route-transition-content) section article p {
+    text-align: center;
+  }
+
+  :where(main, .route-transition-content) section a[class*="inline-flex"] {
+    justify-content: center;
+  }
+}
+
+.route-transition-content {
+  min-height: 100vh;
+  background: var(--background);
+}
+
+.route-fade-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  background: #030307;
+  opacity: 0;
+  will-change: opacity;
 }
 
 a, button, [role="button"] {

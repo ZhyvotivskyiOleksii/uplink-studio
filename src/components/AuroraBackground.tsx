@@ -175,10 +175,13 @@ export default function AuroraBackground({ variant = "faq" }: { variant?: "hero"
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 767px)");
-    setIsMobile(mq.matches);
+    const frame = requestAnimationFrame(() => setIsMobile(mq.matches));
     const handler = (e: MediaQueryListEvent) => setIsMobile(e.matches);
     mq.addEventListener("change", handler);
-    return () => mq.removeEventListener("change", handler);
+    return () => {
+      cancelAnimationFrame(frame);
+      mq.removeEventListener("change", handler);
+    };
   }, []);
 
   // On mobile or reduced-motion: render 2 static blobs, no JS animation

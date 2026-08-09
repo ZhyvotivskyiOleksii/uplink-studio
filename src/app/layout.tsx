@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
-import Script from "next/script";
 import { headers } from "next/headers";
-import { Geist, Geist_Mono, Quicksand, Montserrat } from "next/font/google";
+import { Geist, Quicksand, Montserrat } from "next/font/google";
+import Script from "next/script";
 import { LocaleTransitionProvider } from "@/components/locale-transition-provider";
+import { GTM_ID } from "@/lib/gtm";
 import "./globals.css";
+
+const DEFAULT_OG_IMAGE = "/og-uplink-studio.png";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -16,29 +19,48 @@ const geistSans = Geist({
 const quicksand = Quicksand({
   variable: "--font-quicksand",
   subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600", "700"],
   display: "optional",
-  preload: true,
+  preload: false,
   adjustFontFallback: true,
 });
 
-// Кириличний шрифт для uk/ru локалей — повна підтримка Cyrillic + Black вага
+
 const montserrat = Montserrat({
   variable: "--font-cyrillic-display",
-  subsets: ["cyrillic", "latin"],
-  weight: ["900"],
+  subsets: ["cyrillic", "latin", "latin-ext"],
   display: "swap",
-  preload: true,
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  preload: false,
 });
 
 export const metadata: Metadata = {
-  title: "Uplink Studio",
-  description: "iGaming web development and marketing studio",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://uplink-studio.com"),
+  title: "Uplink Studio — Web Design & Development Agency",
+  description: "High-converting websites, landing pages, online stores and custom web applications for growing businesses. Design, development, SEO and launch support.",
+  robots: {
+    index: true,
+    follow: true,
+  },
+  openGraph: {
+    type: "website",
+    url: "/en",
+    siteName: "Uplink Studio",
+    title: "Uplink Studio — Web Design & Development Agency",
+    description: "High-converting websites, landing pages, online stores and custom web applications for growing businesses. Design, development, SEO and launch support.",
+    images: [
+      {
+        url: DEFAULT_OG_IMAGE,
+        width: 1200,
+        height: 630,
+        alt: "Uplink Studio logo",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Uplink Studio — Web Design & Development Agency",
+    description: "High-converting websites, landing pages, online stores and custom web applications for growing businesses. Design, development, SEO and launch support.",
+    images: [DEFAULT_OG_IMAGE],
+  },
 };
 
 export const viewport = {
@@ -46,6 +68,56 @@ export const viewport = {
   initialScale: 1,
   viewportFit: "cover",
 };
+
+const GTM_CONSENT_SCRIPT = `
+window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('consent', 'default', {
+  ad_storage: 'denied',
+  analytics_storage: 'denied',
+  ad_user_data: 'denied',
+  ad_personalization: 'denied',
+  functionality_storage: 'granted',
+  security_storage: 'granted'
+});
+try {
+  var savedConsent = window.localStorage.getItem('cookie-consent');
+  if (savedConsent) {
+    var consent = JSON.parse(savedConsent);
+    var ads = consent && consent.marketing ? 'granted' : 'denied';
+    var analytics = consent && consent.statistics ? 'granted' : 'denied';
+    gtag('consent', 'update', {
+      ad_storage: ads,
+      analytics_storage: analytics,
+      ad_user_data: ads,
+      ad_personalization: ads,
+      functionality_storage: 'granted',
+      security_storage: 'granted'
+    });
+  }
+} catch (e) {}
+`;
+
+const GTM_SCRIPT = `
+(function(w,d,s,l,i){
+  var loaded=false;
+  function load(){
+    if(loaded)return;
+    loaded=true;
+    w[l]=w[l]||[];
+    w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});
+    var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';
+    j.async=true;
+    j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;
+    f.parentNode.insertBefore(j,f);
+  }
+  var timer=w.setTimeout(load,10000);
+  function loadOnIntent(){w.clearTimeout(timer);load();}
+  w.addEventListener('pointerdown',loadOnIntent,{once:true,passive:true});
+  w.addEventListener('keydown',loadOnIntent,{once:true,passive:true});
+  w.addEventListener('touchstart',loadOnIntent,{once:true,passive:true});
+})(window,document,'script','dataLayer','${GTM_ID}');
+`;
 
 export default async function RootLayout({
   children,
@@ -57,26 +129,31 @@ export default async function RootLayout({
   return (
     <html
       lang={localeFromHeader}
-      className={`${quicksand.variable} ${geistSans.variable} ${geistMono.variable} ${montserrat.variable} h-full antialiased`}
+      className={`${quicksand.variable} ${geistSans.variable} ${montserrat.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
-        <LocaleTransitionProvider>{children}</LocaleTransitionProvider>
+      <head>
         <Script
-          src="https://uplink-chat.com/widget.js?key=a62922d37a2b41429e8c073d2f61b221722bb569bdcb1ee8635e197cb8d25045"
-          data-brand="Uplink Chat"
-          data-color="#7c3aed"
-          data-position="left"
-          data-welcome="Hi! 👋 How can we help?"
-          data-subtitle="Ask us anything"
-          data-reply-time="Usually replies in minutes"
-          data-telegram="https://t.me/your_bot"
-          data-whatsapp="https://wa.me/380001234567"
-          data-viber="viber://chat?number=380001234567"
-          data-instagram="https://instagram.com/your_page"
-          data-email="hello@example.com"
-          data-lang="auto"
-          strategy="afterInteractive"
+          id="gtm-consent-mode"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{ __html: GTM_CONSENT_SCRIPT }}
         />
+        <Script
+          id="google-tag-manager"
+          strategy="afterInteractive"
+          dangerouslySetInnerHTML={{ __html: GTM_SCRIPT }}
+        />
+      </head>
+      <body className="min-h-full flex flex-col">
+        <noscript>
+          <iframe
+            src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`}
+            height="0"
+            width="0"
+            style={{ display: "none", visibility: "hidden" }}
+            title="Google Tag Manager"
+          />
+        </noscript>
+        <LocaleTransitionProvider>{children}</LocaleTransitionProvider>
       </body>
     </html>
   );
