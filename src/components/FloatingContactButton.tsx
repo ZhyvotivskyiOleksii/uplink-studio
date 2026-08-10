@@ -8,7 +8,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { ChevronDown } from "lucide-react";
 import { FaTelegramPlane, FaViber, FaWhatsapp } from "react-icons/fa";
 import { submitContact } from "@/lib/submit-contact";
-import { TELEGRAM_URL, VIBER_URL } from "@/lib/contact-links";
+import { TELEGRAM_URL, VIBER_URL, WHATSAPP_URL } from "@/lib/contact-links";
 import { pushToDataLayer } from "@/lib/gtm";
 
 /* ── Countries (Europe, no Russia) ── */
@@ -493,7 +493,7 @@ export default function FloatingContactButton() {
                 {/* Social icons — original Uplink Studio buttons */}
                 <div style={{ position: "absolute", bottom: 40, left: 40, display: "flex", gap: 16 }}>
                   <SocialBtn Icon={FaTelegramPlane} brandColor="#2AABEE" href={TELEGRAM_URL} label="Telegram" />
-                  <SocialBtn Icon={FaWhatsapp} brandColor="#25D366" href="https://wa.me/?text=Hello%20Uplink%20Studio" label="WhatsApp" />
+                  <SocialBtn Icon={FaWhatsapp} brandColor="#25D366" href={WHATSAPP_URL} label="WhatsApp" />
                   <SocialBtn Icon={FaViber} brandColor="#7360F2" href={VIBER_URL} label="Viber" />
                 </div>
               </div>

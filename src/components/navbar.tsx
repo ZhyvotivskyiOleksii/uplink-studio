@@ -7,7 +7,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import LanguageSwitcher from "@/components/language-switcher";
 import { FaViber, FaTelegram, FaFacebook, FaWhatsapp } from "react-icons/fa";
-import { FACEBOOK_URL, TELEGRAM_URL, VIBER_URL } from "@/lib/contact-links";
+import { FACEBOOK_URL, TELEGRAM_URL, VIBER_URL, WHATSAPP_URL } from "@/lib/contact-links";
 import { Layers, Monitor, ShoppingBag, Code2, LifeBuoy, Zap, Feather } from "lucide-react";
 
 const SERVICE_LINKS = [
@@ -434,7 +434,7 @@ export default function Navbar() {
                   { label: "Viber",    Icon: FaViber,    color: "#7360F2", href: VIBER_URL },
                   { label: "Telegram", Icon: FaTelegram, color: "#2AABEE", href: TELEGRAM_URL },
                   { label: "Facebook", Icon: FaFacebook, color: "#1877F2", href: FACEBOOK_URL },
-                  { label: "WhatsApp", Icon: FaWhatsapp, color: "#25D366", href: `/${locale}#contact` },
+                  { label: "WhatsApp", Icon: FaWhatsapp, color: "#25D366", href: WHATSAPP_URL },
                 ].map(({ label, Icon, color, href }) => (
                   <a
                     key={label}
