@@ -7,6 +7,9 @@ export type ContactPayload = {
   message?: string;
   source: string;
   locale: string;
+  website: string;
+  formStartedAt: number;
+  consent: boolean;
 };
 
 export async function submitContact(payload: ContactPayload) {
@@ -20,7 +23,6 @@ export async function submitContact(payload: ContactPayload) {
     body: JSON.stringify({
       ...payload,
       page: typeof window === "undefined" ? "" : window.location.href,
-      website: "",
     }),
   });
 

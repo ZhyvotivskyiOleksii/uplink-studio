@@ -6,8 +6,8 @@ import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import LanguageSwitcher from "@/components/language-switcher";
-import { FaViber, FaTelegram, FaFacebookMessenger, FaWhatsapp } from "react-icons/fa";
-import { TELEGRAM_URL } from "@/lib/contact-links";
+import { FaViber, FaTelegram, FaFacebook, FaWhatsapp } from "react-icons/fa";
+import { FACEBOOK_URL, TELEGRAM_URL, VIBER_URL, WHATSAPP_URL } from "@/lib/contact-links";
 import { Layers, Monitor, ShoppingBag, Code2, LifeBuoy, Zap, Feather } from "lucide-react";
 
 const SERVICE_LINKS = [
@@ -431,16 +431,16 @@ export default function Navbar() {
                 className="flex items-center gap-2 pt-4 pb-3"
               >
                 {[
-                  { label: "Viber",     Icon: FaViber,            color: "#7360F2", href: `/${locale}#contact` },
-                  { label: "Telegram",  Icon: FaTelegram,         color: "#2AABEE", href: TELEGRAM_URL },
-                  { label: "Messenger", Icon: FaFacebookMessenger, color: "#0084FF", href: `/${locale}#contact` },
-                  { label: "WhatsApp",  Icon: FaWhatsapp,         color: "#25D366", href: `/${locale}#contact` },
+                  { label: "Viber",    Icon: FaViber,    color: "#7360F2", href: VIBER_URL },
+                  { label: "Telegram", Icon: FaTelegram, color: "#2AABEE", href: TELEGRAM_URL },
+                  { label: "Facebook", Icon: FaFacebook, color: "#1877F2", href: FACEBOOK_URL },
+                  { label: "WhatsApp", Icon: FaWhatsapp, color: "#25D366", href: WHATSAPP_URL },
                 ].map(({ label, Icon, color, href }) => (
                   <a
                     key={label}
                     href={href}
-                    target={label === "Telegram" ? "_blank" : undefined}
-                    rel={label === "Telegram" ? "noopener noreferrer" : undefined}
+                    target={href.startsWith("http") ? "_blank" : undefined}
+                    rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
                     onClick={() => setIsMenuOpen(false)}
                     aria-label={label}
                     className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] transition-all hover:bg-white/[0.08]"

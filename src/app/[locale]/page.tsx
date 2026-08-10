@@ -14,6 +14,7 @@ import { TELEGRAM_URL } from "@/lib/contact-links";
 import { HiOutlinePaintBrush, HiOutlineDevicePhoneMobile, HiOutlineUserGroup, HiOutlineMagnifyingGlass, HiOutlineShieldCheck, HiOutlineDocumentText, HiOutlineAcademicCap, HiOutlineClipboardDocumentCheck } from "react-icons/hi2";
 import { submitContact } from "@/lib/submit-contact";
 import { pushToDataLayer } from "@/lib/gtm";
+import { reloadPageFromStart } from "@/lib/scroll-to-page-start";
 import HeroOrbitVisual from "@/components/HeroOrbitVisual";
 
 const TECH_ICONS: Record<string, React.ReactNode> = {
@@ -2091,7 +2092,16 @@ function Contact() {
   const [consent, setConsent] = useState(false);
   const [status, setStatus] = useState<"idle"|"sending"|"success"|"error">("idle");
   const [projectType, setProjectType] = useState("");
+  const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const formStartedAtRef = useRef(0);
   const options = t.raw("typeOptions") as string[];
+
+  useEffect(() => {
+    formStartedAtRef.current = Date.now();
+    return () => {
+      if (successTimerRef.current) clearTimeout(successTimerRef.current);
+    };
+  }, []);
 
   async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -2111,6 +2121,9 @@ function Contact() {
         message: String(form.get("message") || ""),
         source: "main-contact-form",
         locale,
+        website: String(form.get("website") || ""),
+        formStartedAt: formStartedAtRef.current,
+        consent,
       });
       pushToDataLayer("generate_lead", {
         form_name: "main_contact_form",
@@ -2121,6 +2134,7 @@ function Contact() {
       setProjectType("");
       setConsent(false);
       setStatus("success");
+      successTimerRef.current = setTimeout(reloadPageFromStart, 8000);
     } catch {
       setStatus("error");
     }
@@ -2161,20 +2175,34 @@ function Contact() {
         {/* Form */}
         <FadeUp delay={0.1}>
           {status === "success" ? (
-            <div className="flex flex-col items-center gap-4 rounded-3xl border border-[#CCFF00]/20 bg-[#CCFF00]/5 py-16 text-center">
+            <div className="flex flex-col items-center gap-4 rounded-3xl border-2 border-[#CCFF00]/70 bg-[#CCFF00]/10 px-6 py-16 text-center shadow-[0_0_0_6px_rgba(204,255,0,0.06),0_22px_70px_rgba(204,255,0,0.12)]" role="status" aria-live="polite">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#CCFF00]/10 text-[#CCFF00]">
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
               </div>
               <p className="text-[18px] font-bold text-white">{t("success")}</p>
+              <div className="w-full max-w-[620px] rounded-2xl border-[3px] border-[#CCFF00] bg-white px-5 py-5 text-left shadow-[0_12px_45px_rgba(204,255,0,0.24)] sm:px-6">
+                <span className="inline-flex rounded-full bg-[#CCFF00] px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-black">
+                  {t("successEmailTitle")}
+                </span>
+                <p className="mt-3 text-[15px] font-bold leading-relaxed text-black sm:text-[16px]">{t("successEmailHint")}</p>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleSubmit} data-contact-form="main_contact_form" className="flex flex-col gap-3">
+              <input
+                type="text"
+                name="website"
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                className="pointer-events-none absolute -left-[10000px] h-px w-px opacity-0"
+              />
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <input required name="name" placeholder={t("name")} className={inputCls} />
-                <input required name="messenger" placeholder={t("messenger")} className={inputCls} />
+                <input required minLength={2} maxLength={120} name="name" placeholder={t("name")} className={inputCls} />
+                <input required maxLength={120} name="messenger" placeholder={t("messenger")} className={inputCls} />
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <input required name="email" type="email" placeholder={t("email")} className={inputCls} />
+                <input required maxLength={190} name="email" type="email" autoComplete="email" placeholder={t("email")} className={inputCls} />
                 <CustomSelect
                   value={projectType}
                   onChange={setProjectType}
@@ -2183,18 +2211,25 @@ function Contact() {
                 />
                 <input type="hidden" name="type" value={projectType} />
               </div>
-              <textarea required name="message" placeholder={t("message")} rows={4}
+              <textarea required minLength={10} maxLength={4000} name="message" placeholder={t("message")} rows={4}
                 className={`${inputCls} resize-none`} />
 
               {/* Consent */}
-              <label className="flex cursor-pointer items-start gap-3 pt-1">
-                <div
-                  onClick={() => setConsent(c => !c)}
-                  className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-all duration-200"
+              <label className="flex w-full cursor-pointer select-none items-start gap-3 rounded-2xl px-3 py-3 transition-colors hover:bg-white/[0.025]">
+                <input
+                  type="checkbox"
+                  required
+                  checked={consent}
+                  onChange={(event) => setConsent(event.target.checked)}
+                  className="peer sr-only"
+                />
+                <span
+                  aria-hidden="true"
+                  className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-all duration-200 peer-focus-visible:ring-2 peer-focus-visible:ring-[#CCFF00] peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-[#07070d]"
                   style={{ borderColor: consent ? "#CCFF00" : "rgba(255,255,255,0.15)", background: consent ? "rgba(204,255,0,0.12)" : "transparent" }}
                 >
                   {consent && <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#CCFF00" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>}
-                </div>
+                </span>
                 <span className="text-[14px] leading-snug text-white/30">{t("consent")}</span>
               </label>
 

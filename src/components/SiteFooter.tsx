@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight, Mail, Send } from "lucide-react";
 import { SiFacebook, SiInstagram, SiTiktok, SiYoutube } from "react-icons/si";
 import { FaLinkedinIn } from "react-icons/fa6";
-import { TELEGRAM_URL } from "@/lib/contact-links";
+import { FACEBOOK_URL, INSTAGRAM_URL, TELEGRAM_URL } from "@/lib/contact-links";
 import type { AppLocale } from "@/i18n/routing";
 
 const COPY = {
@@ -160,8 +160,8 @@ const COPY = {
 const SOCIAL_PROFILES = [
   { name: "YouTube", handle: "@uplinkstudio", Icon: SiYoutube, accent: "#ff4d5d" },
   { name: "TikTok", handle: "@uplinkstudio", Icon: SiTiktok, accent: "#74f7ed" },
-  { name: "Instagram", handle: "@uplinkstudio", Icon: SiInstagram, accent: "#d981ff" },
-  { name: "Facebook", handle: "Uplink Studio", Icon: SiFacebook, accent: "#77a7ff" },
+  { name: "Instagram", handle: "@uplink_webstudio", Icon: SiInstagram, accent: "#d981ff", href: INSTAGRAM_URL },
+  { name: "Facebook", handle: "Uplink Studio", Icon: SiFacebook, accent: "#77a7ff", href: FACEBOOK_URL },
   { name: "LinkedIn", handle: "/company/uplink-studio", Icon: FaLinkedinIn, accent: "#68b8ff" },
 ] as const;
 
@@ -328,32 +328,55 @@ export default function SiteFooter({ locale }: { locale: AppLocale }) {
             </div>
 
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-              {SOCIAL_PROFILES.map(({ name, handle, Icon, accent }) => (
-                <div
+              {SOCIAL_PROFILES.map(({ name, handle, Icon, accent, ...profile }) => {
+                const content = (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -left-8 top-1/2 h-20 w-20 -translate-y-1/2 rounded-full opacity-15 blur-2xl"
+                      style={{ backgroundColor: accent }}
+                    />
+                    <span
+                      className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.05] text-[18px]"
+                      style={{ color: accent }}
+                      aria-hidden="true"
+                    >
+                      <Icon />
+                    </span>
+                    <span className="relative min-w-0 flex-1">
+                      <span className="block text-[13px] font-black text-white">{name}</span>
+                      <span className="mt-0.5 block truncate text-[11px] font-semibold text-white/50">{handle}</span>
+                    </span>
+                    {"href" in profile ? (
+                      <ArrowUpRight className="relative h-4 w-4 shrink-0 text-white/45" aria-hidden="true" />
+                    ) : (
+                      <span className="relative shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-[8px] font-black uppercase tracking-[0.12em] text-white/45">
+                        {copy.socialSoon}
+                      </span>
+                    )}
+                  </>
+                );
+
+                return "href" in profile ? (
+                  <a
+                    key={name}
+                    href={profile.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`${name}: ${handle}`}
+                    className="relative flex min-w-0 items-center gap-3 overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.025] px-3.5 py-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] transition-colors hover:border-white/20 hover:bg-white/[0.05]"
+                  >
+                    {content}
+                  </a>
+                ) : (
+                  <div
                   key={name}
                   className="relative flex min-w-0 items-center gap-3 overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.025] px-3.5 py-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -left-8 top-1/2 h-20 w-20 -translate-y-1/2 rounded-full opacity-15 blur-2xl"
-                    style={{ backgroundColor: accent }}
-                  />
-                  <span
-                    className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.05] text-[18px]"
-                    style={{ color: accent }}
-                    aria-hidden="true"
-                  >
-                    <Icon />
-                  </span>
-                  <span className="relative min-w-0 flex-1">
-                    <span className="block text-[13px] font-black text-white">{name}</span>
-                    <span className="mt-0.5 block truncate text-[11px] font-semibold text-white/50">{handle}</span>
-                  </span>
-                  <span className="relative shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-[8px] font-black uppercase tracking-[0.12em] text-white/45">
-                    {copy.socialSoon}
-                  </span>
-                </div>
-              ))}
+                    {content}
+                  </div>
+                );
+              })}
             </div>
           </div>
 

@@ -15,15 +15,91 @@ type ContactPayload = {
   locale?: unknown;
   page?: unknown;
   website?: unknown;
+  formStartedAt?: unknown;
+  consent?: unknown;
 };
 
-const rateLimit = new Map<string, number>();
+type RateLimitEntry = { count: number; windowStartedAt: number; lastAttemptAt: number };
 
-function json(status: number, ok: boolean, message: string) {
+const MAX_REQUEST_BYTES = 16_384;
+const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const RATE_LIMIT_MAX_REQUESTS = 5;
+const RATE_LIMIT_MIN_INTERVAL_MS = 10_000;
+const MIN_FORM_FILL_MS = 1_500;
+const MAX_FORM_AGE_MS = 4 * 60 * 60 * 1000;
+const ALLOWED_SOURCES = new Set(["main-contact-form", "floating-contact-form"]);
+const ALLOWED_LOCALES = new Set(["en", "pl", "ru", "uk"]);
+const rateLimit = new Map<string, RateLimitEntry>();
+
+function json(status: number, ok: boolean, message: string, extraHeaders?: HeadersInit) {
   return Response.json(
     { ok, message },
-    { status, headers: { "X-Content-Type-Options": "nosniff" } }
+    {
+      status,
+      headers: {
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        ...extraHeaders,
+      },
+    }
   );
+}
+
+function isSameOriginRequest(request: Request) {
+  const origin = request.headers.get("origin");
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwardedHost || request.headers.get("host");
+  if (!origin || !host) return false;
+
+  try {
+    const originUrl = new URL(origin);
+    return (originUrl.protocol === "https:" || originUrl.protocol === "http:") && originUrl.host === host;
+  } catch {
+    return false;
+  }
+}
+
+function getClientIp(request: Request) {
+  const forwardedFor = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return (forwardedFor || request.headers.get("x-real-ip") || "unknown").slice(0, 100);
+}
+
+function consumeRateLimit(ip: string, now: number) {
+  const existing = rateLimit.get(ip);
+  const entry = !existing || now - existing.windowStartedAt >= RATE_LIMIT_WINDOW_MS
+    ? { count: 0, windowStartedAt: now, lastAttemptAt: 0 }
+    : existing;
+
+  const retryAfterMs = entry.lastAttemptAt
+    ? RATE_LIMIT_MIN_INTERVAL_MS - (now - entry.lastAttemptAt)
+    : 0;
+  if (entry.count >= RATE_LIMIT_MAX_REQUESTS) {
+    return RATE_LIMIT_WINDOW_MS - (now - entry.windowStartedAt);
+  }
+  if (retryAfterMs > 0) {
+    return retryAfterMs;
+  }
+
+  entry.count += 1;
+  entry.lastAttemptAt = now;
+  rateLimit.set(ip, entry);
+
+  if (rateLimit.size > 5_000) {
+    for (const [key, value] of rateLimit) {
+      if (now - value.windowStartedAt >= RATE_LIMIT_WINDOW_MS) rateLimit.delete(key);
+    }
+  }
+
+  return 0;
+}
+
+function normalizePhone(value: string) {
+  if (!value) return "";
+  if (!/^\+[\d\s().-]+$/.test(value)) return null;
+
+  const digits = value.replace(/\D/g, "");
+  if (digits.length < 7 || digits.length > 15) return null;
+  return `+${digits}`;
 }
 
 function clean(value: unknown, limit: number) {
@@ -188,9 +264,31 @@ export function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return json(403, false, "Request origin is not allowed");
+  }
+
+  const contentType = request.headers.get("content-type")?.toLowerCase() || "";
+  if (!contentType.startsWith("application/json")) {
+    return json(415, false, "Content-Type must be application/json");
+  }
+
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BYTES) {
+    return json(413, false, "Request is too large");
+  }
+
   let payload: ContactPayload;
   try {
-    payload = (await request.json()) as ContactPayload;
+    const rawBody = await request.text();
+    if (Buffer.byteLength(rawBody, "utf8") > MAX_REQUEST_BYTES) {
+      return json(413, false, "Request is too large");
+    }
+    const parsed = JSON.parse(rawBody) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return json(400, false, "Invalid JSON");
+    }
+    payload = parsed as ContactPayload;
   } catch {
     return json(400, false, "Invalid JSON");
   }
@@ -199,18 +297,34 @@ export async function POST(request: Request) {
     return json(200, true, "Message accepted");
   }
 
-  const forwardedFor = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const ip = forwardedFor || request.headers.get("x-real-ip") || "unknown";
   const now = Date.now();
-  const lastRequest = rateLimit.get(ip) || 0;
-  if (now - lastRequest < 8000) {
-    return json(429, false, "Please wait before sending another message");
+  const formStartedAt = typeof payload.formStartedAt === "number" ? payload.formStartedAt : Number.NaN;
+  const formAge = now - formStartedAt;
+  if (!Number.isFinite(formStartedAt) || formAge < MIN_FORM_FILL_MS || formAge > MAX_FORM_AGE_MS) {
+    return json(422, false, "Please reload the page and try again");
   }
-  rateLimit.set(ip, now);
+
+  const ip = getClientIp(request);
+  const retryAfterMs = consumeRateLimit(ip, now);
+  if (retryAfterMs > 0) {
+    return json(429, false, "Please wait before sending another message", {
+      "Retry-After": String(Math.max(1, Math.ceil(retryAfterMs / 1000))),
+    });
+  }
+
+  const fieldLimits: Array<[unknown, number]> = [
+    [payload.name, 120], [payload.email, 190], [payload.phone, 80],
+    [payload.messenger, 120], [payload.projectType, 160], [payload.message, 4000],
+    [payload.source, 100], [payload.locale, 10], [payload.page, 500], [payload.website, 200],
+  ];
+  if (fieldLimits.some(([value, limit]) => value != null && (typeof value !== "string" || value.length > limit))) {
+    return json(422, false, "Invalid contact data");
+  }
 
   const name = clean(payload.name, 120);
   const email = clean(payload.email, 190);
-  const phone = clean(payload.phone, 80);
+  const rawPhone = clean(payload.phone, 80);
+  const phone = normalizePhone(rawPhone);
   const messenger = clean(payload.messenger, 120);
   const projectType = clean(payload.projectType, 160);
   const message = clean(payload.message, 4000);
@@ -218,12 +332,28 @@ export async function POST(request: Request) {
   const locale = clean(payload.locale, 10);
   const page = clean(payload.page, 500);
 
-  if (!name || (!email && !phone && !messenger)) {
+  if (!ALLOWED_SOURCES.has(source) || !ALLOWED_LOCALES.has(locale)) {
+    return json(422, false, "Invalid form source");
+  }
+
+  if (payload.consent !== true) {
+    return json(422, false, "Consent is required");
+  }
+
+  if (phone === null) {
+    return json(422, false, "Invalid phone number");
+  }
+
+  if (name.length < 2 || (!email && !phone && !messenger)) {
     return json(422, false, "Name and contact details are required");
   }
 
-  if (source === "main-contact-form" && !projectType) {
-    return json(422, false, "Project type is required");
+  if (source === "main-contact-form" && (!email || !messenger || !projectType || message.length < 10)) {
+    return json(422, false, "Complete all required fields");
+  }
+
+  if (source === "floating-contact-form" && !phone) {
+    return json(422, false, "A valid phone number is required");
   }
 
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {

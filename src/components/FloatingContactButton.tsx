@@ -8,8 +8,9 @@ import { useLocale, useTranslations } from "next-intl";
 import { ChevronDown } from "lucide-react";
 import { FaTelegramPlane, FaViber, FaWhatsapp } from "react-icons/fa";
 import { submitContact } from "@/lib/submit-contact";
-import { TELEGRAM_URL } from "@/lib/contact-links";
+import { TELEGRAM_URL, VIBER_URL, WHATSAPP_URL } from "@/lib/contact-links";
 import { pushToDataLayer } from "@/lib/gtm";
+import { reloadPageFromStart } from "@/lib/scroll-to-page-start";
 
 /* ── Countries (Europe, no Russia) ── */
 const COUNTRIES = [
@@ -266,8 +267,18 @@ export default function FloatingContactButton() {
   const [name, setName]   = useState("");
   const [phone, setPhone] = useState("");
   const [agreed, setAgreed] = useState(false);
+  const [website, setWebsite] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [hideForPricing, setHideForPricing] = useState(false);
+  const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const formStartedAtRef = useRef(0);
+
+  useEffect(() => {
+    formStartedAtRef.current = Date.now();
+    return () => {
+      if (successTimerRef.current) clearTimeout(successTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const pricing = document.getElementById("pricing");
@@ -323,6 +334,9 @@ export default function FloatingContactButton() {
         phone: `${country.code} ${phone}`.trim(),
         source: "floating-contact-form",
         locale,
+        website,
+        formStartedAt: formStartedAtRef.current,
+        consent: agreed,
       });
       pushToDataLayer("generate_lead", {
         form_name: "floating_contact_form",
@@ -330,6 +344,7 @@ export default function FloatingContactButton() {
         project_type: "quick_contact",
       });
       setStatus("done");
+      successTimerRef.current = setTimeout(reloadPageFromStart, 8000);
     } catch {
       setStatus("error");
     }
@@ -337,7 +352,7 @@ export default function FloatingContactButton() {
 
   function handleClose() {
     setOpen(false);
-    setTimeout(() => { setStatus("idle"); setName(""); setPhone(""); setAgreed(false); }, 400);
+    setTimeout(() => { setStatus("idle"); setName(""); setPhone(""); setWebsite(""); setAgreed(false); }, 400);
   }
 
   return (
@@ -345,7 +360,10 @@ export default function FloatingContactButton() {
       {/* ── Blob button ── */}
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          formStartedAtRef.current = Date.now();
+          setOpen(true);
+        }}
         aria-label="Contact"
         className={`fixed bottom-10 right-10 z-[95] flex h-[76px] w-[76px] items-center justify-center transition-all duration-300 hover:scale-110 ${
           hideForPricing ? "pointer-events-none opacity-0" : "opacity-100"
@@ -407,7 +425,7 @@ export default function FloatingContactButton() {
                   </button>
 
                   {status === "done" ? (
-                    <div className="flex flex-col items-center justify-center gap-4 py-8 text-center">
+                    <div className="flex flex-col items-center justify-center gap-4 py-8 text-center" role="status" aria-live="polite">
                       <div className="relative h-[118px] w-[118px]">
                         <Image
                           src="/3D/Smiling.png"
@@ -417,7 +435,13 @@ export default function FloatingContactButton() {
                           className="object-contain"
                         />
                       </div>
-                      <p className="max-w-[320px] text-[18px] font-bold leading-snug text-[#0a0a0a]">{t("success")}</p>
+                      <p className="max-w-[360px] text-[18px] font-bold leading-snug text-[#0a0a0a]">{t("success")}</p>
+                      <div className="w-full max-w-[380px] rounded-2xl border-[3px] border-[#9fc900] bg-white px-5 py-5 text-left shadow-[0_12px_38px_rgba(117,145,0,0.22),0_0_0_6px_rgba(204,255,0,0.16)]">
+                        <span className="inline-flex rounded-full bg-[#CCFF00] px-3 py-1 text-[10px] font-black uppercase tracking-[0.15em] text-black">
+                          {t("successEmailTitle")}
+                        </span>
+                        <p className="mt-3 text-[14px] font-bold leading-relaxed text-black">{t("successEmailHint")}</p>
+                      </div>
                     </div>
                   ) : (
                     <>
@@ -429,9 +453,20 @@ export default function FloatingContactButton() {
                       <p className="mb-8 text-[14px] font-medium leading-relaxed text-gray-400">{t("modalSubtitle")}</p>
 
                       <form onSubmit={handleSubmit} data-contact-form="floating_contact_form" className="flex flex-col">
+                        <input
+                          type="text"
+                          name="website"
+                          value={website}
+                          onChange={(event) => setWebsite(event.target.value)}
+                          tabIndex={-1}
+                          autoComplete="off"
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -left-[10000px] h-px w-px opacity-0"
+                        />
                         <div className="mb-7">
                           <input
-                            required value={name} onChange={e => setName(e.target.value)}
+                            required minLength={2} maxLength={120} value={name} onChange={e => setName(e.target.value)}
+                            autoComplete="name"
                             placeholder={t("namePh")}
                             className="w-full border-b border-black bg-transparent pb-3 text-[17px] font-medium text-black placeholder-black outline-none focus:border-b-2"
                           />
@@ -439,15 +474,36 @@ export default function FloatingContactButton() {
 
                         {/* Phone with country dropdown */}
                         <div className="mb-9 flex items-center gap-3 border-b border-black pb-3">
-                          <CountrySelector selected={country} onSelect={setCountry} />
+                          <CountrySelector
+                            selected={country}
+                            onSelect={(nextCountry) => {
+                              setCountry(nextCountry);
+                              const maxLength = 15 - nextCountry.code.replace(/\D/g, "").length;
+                              setPhone((currentPhone) => currentPhone.slice(0, maxLength));
+                            }}
+                          />
                           <input
-                            required value={phone} onChange={e => setPhone(e.target.value)}
-                            type="tel" placeholder="00 000 00 00"
+                            required
+                            value={phone}
+                            onChange={(event) => {
+                              event.currentTarget.setCustomValidity("");
+                              const maxLength = 15 - country.code.replace(/\D/g, "").length;
+                              setPhone(event.target.value.replace(/\D/g, "").slice(0, maxLength));
+                            }}
+                            onInvalid={(event) => event.currentTarget.setCustomValidity(t("phoneInvalid"))}
+                            type="tel"
+                            inputMode="numeric"
+                            autoComplete="tel-national"
+                            pattern="[0-9]{6,14}"
+                            minLength={6}
+                            maxLength={14}
+                            title={t("phoneInvalid")}
+                            placeholder="00 000 00 00"
                             className="w-full bg-transparent text-[17px] font-medium text-black placeholder-black/30 outline-none"
                           />
                         </div>
 
-                        <label className="mb-9 flex cursor-pointer items-start gap-3">
+                        <label className="mb-9 flex w-full cursor-pointer select-none items-start gap-3">
                           <div className="relative mt-[3px] flex shrink-0 items-center justify-center">
                             <input
                               type="checkbox" required checked={agreed} onChange={e => setAgreed(e.target.checked)}
@@ -493,8 +549,8 @@ export default function FloatingContactButton() {
                 {/* Social icons — original Uplink Studio buttons */}
                 <div style={{ position: "absolute", bottom: 40, left: 40, display: "flex", gap: 16 }}>
                   <SocialBtn Icon={FaTelegramPlane} brandColor="#2AABEE" href={TELEGRAM_URL} label="Telegram" />
-                  <SocialBtn Icon={FaWhatsapp} brandColor="#25D366" href="https://wa.me/?text=Hello%20Uplink%20Studio" label="WhatsApp" />
-                  <SocialBtn Icon={FaViber} brandColor="#7360F2" href="viber://forward?text=Hello%20Uplink%20Studio" label="Viber" />
+                  <SocialBtn Icon={FaWhatsapp} brandColor="#25D366" href={WHATSAPP_URL} label="WhatsApp" />
+                  <SocialBtn Icon={FaViber} brandColor="#7360F2" href={VIBER_URL} label="Viber" />
                 </div>
               </div>
             </motion.div>
