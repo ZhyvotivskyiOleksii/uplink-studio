@@ -460,7 +460,7 @@ export default function FloatingContactButton() {
                           />
                         </div>
 
-                        <label className="mb-9 flex cursor-pointer items-start gap-3">
+                        <label className="mb-9 flex w-full cursor-pointer select-none items-start gap-3">
                           <div className="relative mt-[3px] flex shrink-0 items-center justify-center">
                             <input
                               type="checkbox" required checked={agreed} onChange={e => setAgreed(e.target.checked)}

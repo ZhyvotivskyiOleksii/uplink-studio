@@ -2195,14 +2195,21 @@ function Contact() {
                 className={`${inputCls} resize-none`} />
 
               {/* Consent */}
-              <label className="flex cursor-pointer items-start gap-3 pt-1">
-                <div
-                  onClick={() => setConsent(c => !c)}
-                  className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-all duration-200"
+              <label className="flex w-full cursor-pointer select-none items-start gap-3 rounded-2xl px-3 py-3 transition-colors hover:bg-white/[0.025]">
+                <input
+                  type="checkbox"
+                  required
+                  checked={consent}
+                  onChange={(event) => setConsent(event.target.checked)}
+                  className="peer sr-only"
+                />
+                <span
+                  aria-hidden="true"
+                  className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-all duration-200 peer-focus-visible:ring-2 peer-focus-visible:ring-[#CCFF00] peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-[#07070d]"
                   style={{ borderColor: consent ? "#CCFF00" : "rgba(255,255,255,0.15)", background: consent ? "rgba(204,255,0,0.12)" : "transparent" }}
                 >
                   {consent && <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#CCFF00" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>}
-                </div>
+                </span>
                 <span className="text-[14px] leading-snug text-white/30">{t("consent")}</span>
               </label>
 
