@@ -14,7 +14,7 @@ import { TELEGRAM_URL } from "@/lib/contact-links";
 import { HiOutlinePaintBrush, HiOutlineDevicePhoneMobile, HiOutlineUserGroup, HiOutlineMagnifyingGlass, HiOutlineShieldCheck, HiOutlineDocumentText, HiOutlineAcademicCap, HiOutlineClipboardDocumentCheck } from "react-icons/hi2";
 import { submitContact } from "@/lib/submit-contact";
 import { pushToDataLayer } from "@/lib/gtm";
-import { scrollToPageStart } from "@/lib/scroll-to-page-start";
+import { reloadPageFromStart } from "@/lib/scroll-to-page-start";
 import HeroOrbitVisual from "@/components/HeroOrbitVisual";
 
 const TECH_ICONS: Record<string, React.ReactNode> = {
@@ -2093,10 +2093,14 @@ function Contact() {
   const [status, setStatus] = useState<"idle"|"sending"|"success"|"error">("idle");
   const [projectType, setProjectType] = useState("");
   const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const formStartedAtRef = useRef(0);
   const options = t.raw("typeOptions") as string[];
 
-  useEffect(() => () => {
-    if (successTimerRef.current) clearTimeout(successTimerRef.current);
+  useEffect(() => {
+    formStartedAtRef.current = Date.now();
+    return () => {
+      if (successTimerRef.current) clearTimeout(successTimerRef.current);
+    };
   }, []);
 
   async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
@@ -2117,6 +2121,9 @@ function Contact() {
         message: String(form.get("message") || ""),
         source: "main-contact-form",
         locale,
+        website: String(form.get("website") || ""),
+        formStartedAt: formStartedAtRef.current,
+        consent,
       });
       pushToDataLayer("generate_lead", {
         form_name: "main_contact_form",
@@ -2127,7 +2134,7 @@ function Contact() {
       setProjectType("");
       setConsent(false);
       setStatus("success");
-      successTimerRef.current = setTimeout(scrollToPageStart, 8000);
+      successTimerRef.current = setTimeout(reloadPageFromStart, 8000);
     } catch {
       setStatus("error");
     }
@@ -2182,12 +2189,20 @@ function Contact() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} data-contact-form="main_contact_form" className="flex flex-col gap-3">
+              <input
+                type="text"
+                name="website"
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                className="pointer-events-none absolute -left-[10000px] h-px w-px opacity-0"
+              />
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <input required name="name" placeholder={t("name")} className={inputCls} />
-                <input required name="messenger" placeholder={t("messenger")} className={inputCls} />
+                <input required minLength={2} maxLength={120} name="name" placeholder={t("name")} className={inputCls} />
+                <input required maxLength={120} name="messenger" placeholder={t("messenger")} className={inputCls} />
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <input required name="email" type="email" placeholder={t("email")} className={inputCls} />
+                <input required maxLength={190} name="email" type="email" autoComplete="email" placeholder={t("email")} className={inputCls} />
                 <CustomSelect
                   value={projectType}
                   onChange={setProjectType}
@@ -2196,7 +2211,7 @@ function Contact() {
                 />
                 <input type="hidden" name="type" value={projectType} />
               </div>
-              <textarea required name="message" placeholder={t("message")} rows={4}
+              <textarea required minLength={10} maxLength={4000} name="message" placeholder={t("message")} rows={4}
                 className={`${inputCls} resize-none`} />
 
               {/* Consent */}

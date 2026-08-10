@@ -1,10 +1,10 @@
-export function scrollToPageStart() {
+export function reloadPageFromStart() {
   if (typeof window === "undefined") return;
 
-  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  window.scrollTo({
-    top: 0,
-    left: 0,
-    behavior: prefersReducedMotion ? "auto" : "smooth",
-  });
+  if ("scrollRestoration" in window.history) {
+    window.history.scrollRestoration = "manual";
+  }
+  window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+  window.scrollTo(0, 0);
+  window.location.reload();
 }
