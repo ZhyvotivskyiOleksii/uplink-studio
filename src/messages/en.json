@@ -82,6 +82,7 @@
     "consent": "I agree to receive marketing and promotional messages from UPLINK STUDIO via email and phone (calls, SMS, messengers). I can withdraw my consent at any time.",
     "sending": "Sending...",
     "success": "Thank you! We have received your request.",
+    "successEmailTitle": "Important — check your email",
     "successEmailHint": "We will contact you shortly. Please also check your Spam folder. If our message appears there, mark it as “Not spam”.",
     "error": "Something went wrong. Please try again.",
     "modalQuestion": "Want to get noticed online?",

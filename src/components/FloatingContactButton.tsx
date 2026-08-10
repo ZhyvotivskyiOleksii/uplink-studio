@@ -339,7 +339,7 @@ export default function FloatingContactButton() {
       successTimerRef.current = setTimeout(() => {
         setOpen(false);
         setTimeout(scrollToPageStart, 450);
-      }, 3200);
+      }, 8000);
     } catch {
       setStatus("error");
     }
@@ -427,9 +427,12 @@ export default function FloatingContactButton() {
                           className="object-contain"
                         />
                       </div>
-                      <div className="max-w-[360px] rounded-2xl border-2 border-[#8eb500] bg-[#CCFF00]/15 px-5 py-4 shadow-[0_0_0_5px_rgba(204,255,0,0.12)]">
-                        <p className="text-[18px] font-bold leading-snug text-[#0a0a0a]">{t("success")}</p>
-                        <p className="mt-2 text-[13px] font-medium leading-relaxed text-black/65">{t("successEmailHint")}</p>
+                      <p className="max-w-[360px] text-[18px] font-bold leading-snug text-[#0a0a0a]">{t("success")}</p>
+                      <div className="w-full max-w-[380px] rounded-2xl border-[3px] border-[#9fc900] bg-white px-5 py-5 text-left shadow-[0_12px_38px_rgba(117,145,0,0.22),0_0_0_6px_rgba(204,255,0,0.16)]">
+                        <span className="inline-flex rounded-full bg-[#CCFF00] px-3 py-1 text-[10px] font-black uppercase tracking-[0.15em] text-black">
+                          {t("successEmailTitle")}
+                        </span>
+                        <p className="mt-3 text-[14px] font-bold leading-relaxed text-black">{t("successEmailHint")}</p>
                       </div>
                     </div>
                   ) : (

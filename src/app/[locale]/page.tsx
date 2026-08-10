@@ -2127,7 +2127,7 @@ function Contact() {
       setProjectType("");
       setConsent(false);
       setStatus("success");
-      successTimerRef.current = setTimeout(scrollToPageStart, 3200);
+      successTimerRef.current = setTimeout(scrollToPageStart, 8000);
     } catch {
       setStatus("error");
     }
@@ -2173,7 +2173,12 @@ function Contact() {
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
               </div>
               <p className="text-[18px] font-bold text-white">{t("success")}</p>
-              <p className="max-w-[560px] text-[14px] leading-relaxed text-white/65">{t("successEmailHint")}</p>
+              <div className="w-full max-w-[620px] rounded-2xl border-[3px] border-[#CCFF00] bg-white px-5 py-5 text-left shadow-[0_12px_45px_rgba(204,255,0,0.24)] sm:px-6">
+                <span className="inline-flex rounded-full bg-[#CCFF00] px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-black">
+                  {t("successEmailTitle")}
+                </span>
+                <p className="mt-3 text-[15px] font-bold leading-relaxed text-black sm:text-[16px]">{t("successEmailHint")}</p>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleSubmit} data-contact-form="main_contact_form" className="flex flex-col gap-3">
