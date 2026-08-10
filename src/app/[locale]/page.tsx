@@ -14,6 +14,7 @@ import { TELEGRAM_URL } from "@/lib/contact-links";
 import { HiOutlinePaintBrush, HiOutlineDevicePhoneMobile, HiOutlineUserGroup, HiOutlineMagnifyingGlass, HiOutlineShieldCheck, HiOutlineDocumentText, HiOutlineAcademicCap, HiOutlineClipboardDocumentCheck } from "react-icons/hi2";
 import { submitContact } from "@/lib/submit-contact";
 import { pushToDataLayer } from "@/lib/gtm";
+import { scrollToPageStart } from "@/lib/scroll-to-page-start";
 import HeroOrbitVisual from "@/components/HeroOrbitVisual";
 
 const TECH_ICONS: Record<string, React.ReactNode> = {
@@ -2091,7 +2092,12 @@ function Contact() {
   const [consent, setConsent] = useState(false);
   const [status, setStatus] = useState<"idle"|"sending"|"success"|"error">("idle");
   const [projectType, setProjectType] = useState("");
+  const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const options = t.raw("typeOptions") as string[];
+
+  useEffect(() => () => {
+    if (successTimerRef.current) clearTimeout(successTimerRef.current);
+  }, []);
 
   async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -2121,6 +2127,7 @@ function Contact() {
       setProjectType("");
       setConsent(false);
       setStatus("success");
+      successTimerRef.current = setTimeout(scrollToPageStart, 3200);
     } catch {
       setStatus("error");
     }
@@ -2161,11 +2168,12 @@ function Contact() {
         {/* Form */}
         <FadeUp delay={0.1}>
           {status === "success" ? (
-            <div className="flex flex-col items-center gap-4 rounded-3xl border border-[#CCFF00]/20 bg-[#CCFF00]/5 py-16 text-center">
+            <div className="flex flex-col items-center gap-4 rounded-3xl border-2 border-[#CCFF00]/70 bg-[#CCFF00]/10 px-6 py-16 text-center shadow-[0_0_0_6px_rgba(204,255,0,0.06),0_22px_70px_rgba(204,255,0,0.12)]" role="status" aria-live="polite">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#CCFF00]/10 text-[#CCFF00]">
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
               </div>
               <p className="text-[18px] font-bold text-white">{t("success")}</p>
+              <p className="max-w-[560px] text-[14px] leading-relaxed text-white/65">{t("successEmailHint")}</p>
             </div>
           ) : (
             <form onSubmit={handleSubmit} data-contact-form="main_contact_form" className="flex flex-col gap-3">

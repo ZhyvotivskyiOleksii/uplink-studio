@@ -10,6 +10,7 @@ import { FaTelegramPlane, FaViber, FaWhatsapp } from "react-icons/fa";
 import { submitContact } from "@/lib/submit-contact";
 import { TELEGRAM_URL, VIBER_URL, WHATSAPP_URL } from "@/lib/contact-links";
 import { pushToDataLayer } from "@/lib/gtm";
+import { scrollToPageStart } from "@/lib/scroll-to-page-start";
 
 /* ── Countries (Europe, no Russia) ── */
 const COUNTRIES = [
@@ -268,6 +269,11 @@ export default function FloatingContactButton() {
   const [agreed, setAgreed] = useState(false);
   const [status, setStatus] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [hideForPricing, setHideForPricing] = useState(false);
+  const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (successTimerRef.current) clearTimeout(successTimerRef.current);
+  }, []);
 
   useEffect(() => {
     const pricing = document.getElementById("pricing");
@@ -330,6 +336,10 @@ export default function FloatingContactButton() {
         project_type: "quick_contact",
       });
       setStatus("done");
+      successTimerRef.current = setTimeout(() => {
+        setOpen(false);
+        setTimeout(scrollToPageStart, 450);
+      }, 3200);
     } catch {
       setStatus("error");
     }
@@ -407,7 +417,7 @@ export default function FloatingContactButton() {
                   </button>
 
                   {status === "done" ? (
-                    <div className="flex flex-col items-center justify-center gap-4 py-8 text-center">
+                    <div className="flex flex-col items-center justify-center gap-4 py-8 text-center" role="status" aria-live="polite">
                       <div className="relative h-[118px] w-[118px]">
                         <Image
                           src="/3D/Smiling.png"
@@ -417,7 +427,10 @@ export default function FloatingContactButton() {
                           className="object-contain"
                         />
                       </div>
-                      <p className="max-w-[320px] text-[18px] font-bold leading-snug text-[#0a0a0a]">{t("success")}</p>
+                      <div className="max-w-[360px] rounded-2xl border-2 border-[#8eb500] bg-[#CCFF00]/15 px-5 py-4 shadow-[0_0_0_5px_rgba(204,255,0,0.12)]">
+                        <p className="text-[18px] font-bold leading-snug text-[#0a0a0a]">{t("success")}</p>
+                        <p className="mt-2 text-[13px] font-medium leading-relaxed text-black/65">{t("successEmailHint")}</p>
+                      </div>
                     </div>
                   ) : (
                     <>
